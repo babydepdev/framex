@@ -1,0 +1,190 @@
+{
+  "name": "Safe",
+  "description": "ปลอดภัยสุด: ปรับเฉพาะค่าที่ไม่กระทบการใช้งาน Windows ปกติ กู้คืนง่าย",
+  "createRestorePoint": true,
+  "fivemPath": "",
+  "tweaks": {
+    "power.plan": {
+      "enabled": true,
+      "params": {
+        "DisableCoreParking": false,
+        "PcieAspmOff": false
+      }
+    },
+    "power.throttling": {
+      "enabled": true
+    },
+    "power.hibernate": {
+      "enabled": false
+    },
+    "game.ducking": { "enabled": true },
+    "game.gamemode": {
+      "enabled": true
+    },
+    "game.gamedvr": {
+      "enabled": true
+    },
+    "game.fse": {
+      "enabled": false
+    },
+    "game.hags": {
+      "enabled": false
+    },
+    "game.windowed": {
+      "enabled": false
+    },
+    "game.mpo": {
+      "enabled": false
+    },
+    "game.mmcss": {
+      "enabled": true,
+      "params": {
+        "SystemResponsiveness": 20
+      }
+    },
+    "game.prioritysep": {
+      "enabled": false
+    },
+    "fivem.priority": {
+      "enabled": false
+    },
+    "fivem.gpupref": {
+      "enabled": true
+    },
+    "fivem.compat": {
+      "enabled": true
+    },
+    "fivem.cache": {
+      "enabled": true
+    },
+    "fivem.graphics": {
+      "enabled": false
+    },
+    "input.mouse": {
+      "enabled": true
+    },
+    "input.sticky": {
+      "enabled": true
+    },
+    "input.keyboard": {
+      "enabled": false
+    },
+    "net.nagle": {
+      "enabled": false
+    },
+    "net.delivery": {
+      "enabled": true
+    },
+    "net.flushdns": {
+      "enabled": true
+    },
+    "sys.visual": {
+      "enabled": false
+    },
+    "sys.background": {
+      "enabled": false
+    },
+    "sys.notifications": {
+      "enabled": true
+    },
+    "sys.telemetry": {
+      "enabled": false
+    },
+    "sys.win11bloat": {
+      "enabled": false
+    },
+    "sys.services": {
+      "enabled": false
+    },
+    "sys.sysmain": {
+      "enabled": false
+    },
+    "sys.search": {
+      "enabled": false
+    },
+    "sys.memcompress": {
+      "enabled": false
+    },
+    "sys.timer": {
+      "enabled": false
+    },
+    "sys.vbs": {
+      "enabled": false
+    },
+    "sys.temp": {
+      "enabled": true
+    },
+    "fivem.defender": {
+      "enabled": false
+    },
+    "fivem.citizenfx": {
+      "enabled": false
+    },
+    "gpu.msi": {
+      "enabled": false
+    },
+    "gpu.tdr": {
+      "enabled": true
+    },
+    "gpu.nodriverupdate": {
+      "enabled": false
+    },
+    "net.adapter": {
+      "enabled": false
+    },
+    "net.dns": {
+      "enabled": false
+    },
+    "sys.tasks": {
+      "enabled": false
+    },
+    "sys.edge": {
+      "enabled": true
+    },
+    "sys.storage": {
+      "enabled": false
+    },
+    "cpu.mitigations": {
+      "enabled": false
+    },
+    "booster.memory": {
+      "enabled": true
+    },
+    "booster.killbg": {
+      "enabled": false
+    },
+    "booster.live": {
+      "enabled": false
+    },
+    "auto.watch": {
+      "enabled": false
+    },
+    "fivem.autoclean": {
+      "enabled": false
+    },
+    "sys.startup": {
+      "enabled": false
+    },
+    "sys.refresh": {
+      "enabled": true
+    },
+    "sys.trim": {
+      "enabled": true
+    },
+    "sys.updatepause": {
+      "enabled": false
+    },
+    "gpu.irqaffinity": {
+      "enabled": false
+    },
+    "net.qos": {
+      "enabled": false
+    },
+    "gpu.nvidia": {
+      "enabled": false
+    },
+    "gpu.amd": {
+      "enabled": false
+    }
+  }
+}
