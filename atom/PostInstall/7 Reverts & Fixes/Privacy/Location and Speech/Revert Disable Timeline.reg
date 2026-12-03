@@ -1,0 +1,4 @@
+Windows Registry Editor Version 5.00
+[-HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\System]
+[-HKEY_CURRENT_USER\SOFTWARE\Microsoft\Windows\CurrentVersion\ActivityHistory]
+[-HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\WDI]

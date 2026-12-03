@@ -1,0 +1,13 @@
+@echo off
+title Disable Retpoline
+echo Disabling Retpoline...
+net session >nul 2>&1
+if %errorLevel% neq 0 (
+    echo Please run as Administrator!
+    pause
+    exit /b 1
+)
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v "FeatureSettingsOverride" /t REG_DWORD /d 3 /f >nul
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v "FeatureSettingsOverrideMask" /t REG_DWORD /d 3 /f >nul
+echo Retpoline disabled. Restart required.
+pause

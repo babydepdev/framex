@@ -1,0 +1,38 @@
+@echo off
+title Disable Windows Hello
+net session >nul 2>&1
+if %errorLevel% neq 0 ( echo Please run as Administrator! & pause & exit /b 1 )
+echo Disabling Windows Hello and Biometrics...
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Biometrics" /v Enabled /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Policies\Microsoft\PassportForWork" /v Enabled /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Microsoft\Policies\PassportForWork" /v Enabled /t REG_DWORD /d 0 /f >nul 2>&1
+sc stop NgcSvc >nul 2>&1
+sc config NgcSvc start= disabled >nul 2>&1
+sc stop NgcCtnrSvc >nul 2>&1
+sc config NgcCtnrSvc start= disabled >nul 2>&1
+sc stop WbioSrvc >nul 2>&1
+sc config WbioSrvc start= disabled >nul 2>&1
+echo Done.
+pause
+" | Out-File -FilePath "C:\Users\osama5alifa\Desktop\PostInstall\1 Privacy\Sync and Accounts\Disable Windows Hello and Biometrics.bat" -Encoding ASCII
+
+@"
+Windows Registry Editor Version 5.00
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Biometrics]
+"Enabled"=dword:00000000
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\PassportForWork]
+"Enabled"=dword:00000000
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Policies\PassportForWork]
+"Enabled"=dword:00000000
+
+[HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\NgcSvc]
+"Start"=dword:00000004
+
+[HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\NgcCtnrSvc]
+"Start"=dword:00000004
+
+[HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\WbioSrvc]
+"Start"=dword:00000004

@@ -1,0 +1,4 @@
+Windows Registry Editor Version 5.00
+
+[HKEY_CURRENT_USER\SOFTWARE\Microsoft\Windows\CurrentVersion\CloudStore\Store\DefaultAccount\Current\default$windows.data.bluelightreduction.bluelightreductionstate\windows.data.bluelightreduction.bluelightreductionstate]
+"Data"=hex:02,00,00,00,54,83,08,4a,03,00,00,00,42,01,00,00,2a,06,00,00,0a,02,01,00,2a,06,00,00

@@ -1,0 +1,16 @@
+Windows Registry Editor Version 5.00
+
+; Block app store entirely
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\WindowsStore]
+"RemoveWindowsStore"=dword:00000001
+"DisableStoreApps"=dword:00000001
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\CloudContent]
+"DisableWindowsConsumerFeatures"=dword:00000001
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer]
+"NoNewAppAlert"=dword:00000001
+
+; Block auto-reinstall of provisioned apps
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer]
+"NoUseStoreOpenWith"=dword:00000001

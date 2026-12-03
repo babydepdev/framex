@@ -1,0 +1,12 @@
+@echo off
+title Revert Dynamic Tick
+echo Reverting Dynamic Tick...
+net session >nul 2>&1
+if %errorLevel% neq 0 (
+    echo Please run as Administrator!
+    pause
+    exit /b 1
+)
+bcdedit /set disabledynamictick no >nul
+echo Dynamic Tick reverted. Restart required.
+pause

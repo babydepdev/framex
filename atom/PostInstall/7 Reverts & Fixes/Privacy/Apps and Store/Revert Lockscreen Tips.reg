@@ -1,0 +1,7 @@
+Windows Registry Editor Version 5.00
+
+[HKEY_CURRENT_USER\SOFTWARE\Microsoft\Windows\CurrentVersion\ContentDeliveryManager]
+"SubscribedContent-338387Enabled"=dword:00000001
+"SubscribedContent-338388Enabled"=dword:00000001
+"SubscribedContent-338389Enabled"=dword:00000001
+"SubscribedContent-353698Enabled"=dword:00000001

@@ -1,0 +1,35 @@
+@echo off
+title Disable OneDrive Completely
+net session >nul 2>&1
+if %errorLevel% neq 0 ( echo Please run as Administrator! & pause & exit /b 1 )
+echo Disabling OneDrive completely...
+taskkill /f /im OneDrive.exe >nul 2>&1
+%SystemRoot%\SysWOW64\OneDriveSetup.exe /uninstall >nul 2>&1
+%ProgramFiles%\Microsoft OneDrive\OneDriveSetup.exe /uninstall >nul 2>&1
+%LocalAppData%\Microsoft\OneDrive\OneDriveSetup.exe /uninstall >nul 2>&1
+reg delete "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Run" /v OneDriveSetup /f >nul 2>&1
+reg delete "HKCU\Environment" /v OneDrive /f >nul 2>&1
+reg delete "HKCU\SOFTWARE\Microsoft\OneDrive" /f >nul 2>&1
+reg delete "HKLM\SOFTWARE\Microsoft\OneDrive" /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\OneDrive" /v DisableFileSyncNGSC /t REG_DWORD /d 1 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\OneDrive" /v DisableLibrariesDefaultSave /t REG_DWORD /d 1 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\OneDrive" /v DisableMeteredNetworkFileSync /t REG_DWORD /d 1 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\OneDrive" /v DisableFileSync /t REG_DWORD /d 1 /f >nul 2>&1
+echo Done.
+pause
+" | Out-File -FilePath "C:\Users\osama5alifa\Desktop\PostInstall\1 Privacy\Apps and Store\Disable OneDrive Deep.bat" -Encoding ASCII
+
+@"
+Windows Registry Editor Version 5.00
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\OneDrive]
+"DisableFileSyncNGSC"=dword:00000001
+"DisableLibrariesDefaultSave"=dword:00000001
+"DisableMeteredNetworkFileSync"=dword:00000001
+"DisableFileSync"=dword:00000001
+
+[HKEY_CLASSES_ROOT\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}]
+"System.IsPinnedToNameSpaceTree"=dword:00000000
+
+[HKEY_CLASSES_ROOT\Wow6432Node\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}]
+"System.IsPinnedToNameSpaceTree"=dword:00000000

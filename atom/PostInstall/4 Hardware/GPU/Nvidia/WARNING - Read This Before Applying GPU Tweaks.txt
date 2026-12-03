@@ -1,0 +1,81 @@
+================================================================================
+  WARNING - GPU TWEAKS CAN CAUSE DISPLAY ISSUES
+================================================================================
+
+The GPU tweaks in this folder disable critical Windows/NVIDIA display features
+to reduce latency. While this improves FPS in games, it can BREAK:
+
+  1. High refresh rates (180Hz, 240Hz, etc. - reverts to 60Hz)
+  2. Multiple monitor setups
+  3. Variable Refresh Rate (G-Sync / FreeSync)
+  4. HDR content playback
+
+================================================================================
+  TWEAK-BY-TWEAK BREAKDOWN
+================================================================================
+
+TWEAK: Configure Nvidia GPU.reg
+  Disables: Frame Buffer Compression + GPU Energy Driver + enables GPU Boost
+  CAN BREAK: High refresh rates, multi-monitor setups
+  WHY: Frame Buffer Compression reduces bandwidth needed per frame.
+       Without it, your GPU may not have enough bandwidth for 180Hz+
+       or multiple monitors at high refresh rates.
+
+TWEAK: Disable Hardware Accelerated GPU Scheduling.reg
+  Sets HAGS mode to disabled (value 1)
+  CAN BREAK: High refresh rates, multi-monitor
+  WHY: HAGS helps the GPU efficiently manage high frame rate displays.
+
+TWEAK: Disable GPU Preemption.reg
+  Disables GPU task preemption at the driver level
+  CAN BREAK: High refresh rates, game stability
+  WHY: Preemption helps the GPU handle time-sensitive display tasks.
+
+TWEAK: Disable MPO (Multi-Plane Overlay).reg
+  Disables hardware overlay support in DWM
+  CAN BREAK: Multi-monitor, video playback, general display stability
+  WHY: MPO is essential for smooth multi-monitor operation and
+       hardware-accelerated video compositing.
+
+TWEAK: Optimize GPU Latency.reg
+  Disables: Hardware manager, Write Combining, Preemption
+  CAN BREAK: High refresh rates, system stability
+  WHY: Same as GPU Preemption - this also disables preemption.
+
+TWEAK: Disable Variable Refresh Rate.reg
+  Disables G-Sync / FreeSync VRR
+  CAN BREAK: Screen tearing, stuttering in games
+  WHY: This is intentional - but if you want VRR back, revert it.
+
+TWEAK: Disable Auto HDR.reg
+  Disables Windows Auto HDR
+  CAN BREAK: HDR content appearance
+  WHY: This is intentional - but if you want HDR back, revert it.
+
+TWEAK: Disable Fullscreen Optimizations.reg
+  Disables Windows fullscreen optimizations
+  LOW RISK: Generally safe, but may affect Alt+Tab behavior
+
+TWEAK: Disable HDCP.reg
+  Disables HDCP copy protection
+  LOW RISK: Only affects protected content playback
+
+TWEAK: Disable Optimizations for Windowed Games.reg
+  Disables swap effect upgrades for windowed games
+  LOW RISK: Minor performance vs. compatibility tradeoff
+
+TWEAK: Disable Xbox Game Bar.bat
+  Disables Game Bar, Game DVR, Game Mode
+  LOW RISK: Safe to disable
+
+================================================================================
+  IF YOU HAVE ISSUES
+================================================================================
+
+Go to the "Use These Reverts If You Have Issues" folder and run the
+appropriate fix for your problem. Each fix folder contains only the
+revert scripts needed to solve a specific issue.
+
+You can run these reverts WITHOUT undoing all the other tweaks.
+
+================================================================================

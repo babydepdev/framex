@@ -1,0 +1,9 @@
+Windows Registry Editor Version 5.00
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\Windows Search]
+"PreventIndexingLowDiskSpaceMB"=dword:00000000
+"PreventIndexingOutdatedVersion"=dword:00000001
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Search]
+"IndexOnResume"=dword:00000000
+"PreventIndexOnBattery"=dword:00000001
