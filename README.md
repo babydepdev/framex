@@ -1,6 +1,6 @@
-<p align="center"><img src="src/FiveMOptimizer/Resources/logo.png" width="520" alt="FRAME X — FiveM Optimize"></p>
+<p align="center"><img src="src/FrameX/Resources/logo.png" width="520" alt="FrameX — FiveM Optimize"></p>
 
-# FRAME X — FiveM Optimize (C#)
+# FrameX — FiveM Optimize (C#)
 
 โปรแกรมปรับแต่ง Windows 10/11 ให้ FiveM ได้ FPS สูงสุดและลดอาการกระตุก ทุกการเปลี่ยนแปลงถูก backup และกู้คืนได้
 เขียนใหม่เป็น **C# / WPF บน .NET Framework 4.8** เป็นไฟล์ `.exe` ไฟล์เดียว ไม่เรียก PowerShell เลย
@@ -15,7 +15,7 @@
 | Microsoft.NETFramework.ReferenceAssemblies (NuGet, โหลดอัตโนมัติตอน build ครั้งแรก) | reference assemblies ของ net48 |
 | Windows API / WMI / COM โดยตรง | registry (`Microsoft.Win32`), WMI (`System.Management`), Task Scheduler (COM `Schedule.Service`), `ntdll` (standby list / timer), `wintrust` (ตรวจลายเซ็น) |
 | เครื่องมือ native ของ Windows | `powercfg`, `bcdedit`, `sc`, `ipconfig`, `netsh` (เรียกตรงแบบไม่ผ่าน shell) |
-| แก้โค้ด | VS Code / Visual Studio 2022 / Rider เปิด `src\FiveMOptimizer\FiveMOptimizer.csproj` ได้เลย |
+| แก้โค้ด | VS Code / Visual Studio 2022 / Rider เปิด `src\FrameX\FrameX.csproj` ได้เลย |
 
 ## Build
 
@@ -23,13 +23,15 @@
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-ได้ `dist\FRAME-X-Setup.exe` (รัน self-test regex ของการตรวจเครื่องให้ด้วย)
+ได้ `dist\FrameX-Setup.exe` (รัน self-test regex ของการตรวจเครื่องให้ด้วย) + `dist\FRAME-X-Setup.exe` สำเนาชื่อเดิม
+
+แนบทั้ง 4 ไฟล์ใน `dist\` (exe + `.sha256` ทั้งสองชื่อ) ลง GitHub Release — ตัวอัปเดตของเวอร์ชัน 2.0.0 หาเฉพาะชื่อ `FRAME-X-Setup.exe` และรับเฉพาะไฟล์ที่ ProductName = `FRAME X` (จึงยังคงไว้ใน csproj)
 
 ## exe ตัวเดียวทำ 3 อย่าง
 
-1. **เปิดจากที่อื่น** (เช่น Downloads) → หน้าติดตั้ง: ติดตั้ง/อัปเดตไป `C:\Program Files\5M Optimizer` (ชื่อโฟลเดอร์ภายในคงเดิม ให้ backup / Auto mode เดิมใช้ต่อได้) + shortcut Desktop/Start Menu + Settings > Apps (เก็บ backups / logs / config เดิมไว้เมื่ออัปเดต) หรือ "เปิดโดยไม่ติดตั้ง"
+1. **เปิดจากที่อื่น** (เช่น Downloads) → หน้าติดตั้ง: ติดตั้ง/อัปเดตไป `C:\Program Files\5M Optimizer` (ชื่อภายใน — โฟลเดอร์ / ชื่อ exe / scheduled task / registry — คงเดิม ให้ backup ที่ลงลายเซ็นไว้, Auto mode และตัวอัปเดตของเวอร์ชันเก่าใช้ต่อได้; ลบเครื่องหมายไฟล์จากอินเทอร์เน็ตออกจาก exe ที่ติดตั้ง จึงถามยืนยันแค่ UAC ครั้งเดียว) + shortcut Desktop/Start Menu + Settings > Apps (เก็บ backups / logs / config เดิมไว้เมื่ออัปเดต) หรือ "เปิดโดยไม่ติดตั้ง"
 2. **เปิดจากโฟลเดอร์ติดตั้ง** → โปรแกรมหลัก (GUI) — มี argument = โหมด CLI
-3. **`/uninstall`** (จาก Settings > Apps) → ถามว่าจะคืนค่า Windows จาก backup ทั้งหมดก่อนไหม, ลบ scheduled tasks, shortcut, registry, ย้าย backups/logs ไป `Documents\5M Optimizer (backup)` แล้วลบโฟลเดอร์โปรแกรม
+3. **`/uninstall`** (จาก Settings > Apps) → ถามว่าจะคืนค่า Windows จาก backup ทั้งหมดก่อนไหม, ลบ scheduled tasks, shortcut, registry, ย้าย backups/logs ไป `Documents\FrameX (backup)` แล้วลบโฟลเดอร์โปรแกรม
 
 ## CLI
 
@@ -48,7 +50,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 ## โครงสร้าง
 
 ```
-src/FiveMOptimizer/
+src/FrameX/
   Program.cs              entry: CLI + self-elevate + console + เลือก GUI/ตัวติดตั้ง
   Installer.cs            ติดตั้ง / อัปเดต / ถอนการติดตั้ง
   Core/Fmo.cs             สถานะกลาง, log (เปลี่ยนไฟล์ตามวัน), WinInfo, ตรวจบัญชี
