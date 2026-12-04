@@ -118,7 +118,7 @@ namespace FrameX
   -CleanJunk [-DryRun] [-Only temp,wu,...]   เคลียร์ขยะ (ค่าเริ่ม = หมวดที่ปลอดภัย, -DryRun = สแกนอย่างเดียว)
   -Conflicts                 ตรวจโปรแกรมที่ชนกับ FiveM (RTSS เก่า, booster ซ้อน, overlay, antivirus, Wi-Fi)
   -ExportFiveM / -ImportFiveM <zip>   สำรอง / คืนปุ่มลัด + ค่า FiveM
-  -PowerPlan [-Use fivem|lowlat|laptop|ultimate|<GUID>] [-Import x.pow]   ดู/เลือก/เพิ่ม/นำเข้า power plan (ย้อนได้)
+  -PowerPlan [-Use fivem|lowlat|laptop|ultimate|atom:<ชื่อ>|<GUID>] [-Import x.pow]   ดู/เลือก/เพิ่ม/นำเข้า power plan (ย้อนได้, atom:* = ชุด Atom ที่ฝังในโปรแกรม)
   -GfxAdvice [-Goal fps|balanced|quality] [-Apply]   แนะนำการตั้งค่ากราฟิกในเกมทีละรายการตามเครื่องนี้ (-Apply = ใช้ค่าที่แนะนำ)
   -CleanCache                  ล้าง cache FiveM
   -Boost                       Game Booster (กดก่อนเล่น)
@@ -483,15 +483,18 @@ namespace FrameX
                     if (u == "ultimate") PowerPlans.AddWindowsUltimate();
                     else if (PowerPlans.Presets.Any(x => x.Id == u)) PowerPlans.UsePreset(u);
                     else if (PowerPlans.GuidRx.IsMatch(u)) PowerPlans.Activate(u);
-                    else { Out("-Use ต้องเป็น fivem / lowlat / laptop / ultimate หรือ GUID", ConsoleColor.Red); return 2; }
+                    else if (u.StartsWith("atom:")) PowerPlans.UsePack(u.Substring(5));
+                    else { Out("-Use ต้องเป็น fivem / lowlat / laptop / ultimate / atom:<ชื่อ> หรือ GUID", ConsoleColor.Red); return 2; }
                     return 0;
                 }
                 var (rid, rwhy) = PowerPlans.Recommend(Diagnostics.Detect());
                 foreach (var p in PowerPlans.List())
-                    Out($"{(p.Active ? "●" : " ")} {p.Guid}  {p.Name}{(p.BuiltIn ? "  [Windows]" : p.Own ? "  [FrameX]" : "")}", p.Active ? ConsoleColor.Green : ConsoleColor.Gray);
+                    Out($"{(p.Active ? "●" : " ")} {p.Guid}  {p.Name}{(p.BuiltIn ? "  [Windows]" : PowerPlans.IsPack(p.Guid) ? "  [Atom]" : p.Own ? "  [FrameX]" : "")}", p.Active ? ConsoleColor.Green : ConsoleColor.Gray);
                 Out("\nเพิ่มได้ฟรี (-Use <id>):", ConsoleColor.DarkYellow);
                 foreach (var pr in PowerPlans.Presets) Out($"  {pr.Id,-8} {pr.Name}{(pr.Id == rid ? "  ★ แนะนำ" : "")}\n           {pr.Desc}");
                 Out($"  {"ultimate",-8} Ultimate Performance (ของ Windows)");
+                if (PowerPlans.Pack.Length > 0)
+                    Out($"\nชุด Atom (-Use atom:<ชื่อ>): {string.Join(", ", PowerPlans.Pack.Select(x => x.Id))}", ConsoleColor.DarkYellow);
                 Out("\nแนะนำ: " + rwhy, ConsoleColor.DarkGray);
                 return 0;
             }

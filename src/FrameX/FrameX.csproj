@@ -20,9 +20,9 @@
     <Deterministic>true</Deterministic>
     <DebugType>embedded</DebugType>
 
-    <Version>2.0.0</Version>
-    <FileVersion>2.0.0.0</FileVersion>
-    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <Version>2.0.1</Version>
+    <FileVersion>2.0.1.0</FileVersion>
+    <AssemblyVersion>2.0.1.0</AssemblyVersion>
     <!-- Product คงเป็น "FRAME X": ตัวอัปเดตของเวอร์ชัน 2.0.0 ที่ติดตั้งไปแล้วรับเฉพาะไฟล์ที่ ProductName = "FRAME X" / "5M Optimizer"
          เปลี่ยนได้เมื่อผู้ใช้อัปเดตเป็นเวอร์ชันนี้กันหมดแล้ว (Updater.OurProduct รับ "FrameX" ด้วย) -->
     <Product>FRAME X</Product>
@@ -47,6 +47,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="..\..\config\presets\*.json" LogicalName="presets/%(Filename)%(Extension)" />
+    <!-- power plan ชุด Atom (atom/PostInstall/5 Advanced/Power Plans) — เลือกใช้ได้ในหน้า Power plan / -PowerPlan -Use atom:<ชื่อ> -->
+    <EmbeddedResource Include="..\..\atom\PostInstall\5 Advanced\Power Plans\*.pow" LogicalName="powerplans/%(Filename)%(Extension)" />
     <Resource Include="Resources\app.ico" />
     <Resource Include="Resources\logo.png" />
     <!-- Inter + Noto Sans Thai (SIL Open Font License — ดู Resources\Fonts\*-OFL.txt) -->

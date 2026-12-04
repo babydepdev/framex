@@ -103,7 +103,7 @@ namespace FrameX.Ui
             foreach (var p in plans.OrderByDescending(x => x.Active).ThenBy(x => x.BuiltIn ? 0 : 1).ThenBy(x => x.Name))
             {
                 var left = new StackPanel();
-                left.Children.Add(Title(p.Name, p.Active ? Dlg.Pill("● ใช้อยู่", Theme.Low) : null, p.BuiltIn ? Dlg.Pill("Windows", Theme.Muted) : p.Own ? Dlg.Pill("FrameX", Theme.Accent) : null));
+                left.Children.Add(Title(p.Name, p.Active ? Dlg.Pill("● ใช้อยู่", Theme.Low) : null, p.BuiltIn ? Dlg.Pill("Windows", Theme.Muted) : PowerPlans.IsPack(p.Guid) ? Dlg.Pill("Atom", Theme.Info) : p.Own ? Dlg.Pill("FrameX", Theme.Accent) : null));
                 left.Children.Add(new TextBlock { Text = PowerPlans.Describe(p), Foreground = Theme.Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) });
                 var btns = new List<Button>();
                 if (!p.Active)
@@ -148,6 +148,30 @@ namespace FrameX.Ui
                 var b = new Button { Content = "เปิด + ใช้" };
                 b.Click += (s, e) => Do("กำลังเปิด Ultimate Performance...", PowerPlans.AddWindowsUltimate);
                 _sp.Children.Add(Card(left, b));
+            }
+
+            // ---- ชุด Atom (ไฟล์ .pow ฝังในโปรแกรม)
+            if (PowerPlans.Pack.Length > 0)
+            {
+                _sp.Children.Add(Section($"Power plan ชุด Atom ({PowerPlans.Pack.Length} แบบ — ฝังในโปรแกรม ไม่ต้องดาวน์โหลด)"));
+                _sp.Children.Add(new TextBlock
+                {
+                    Text = "plan จากชุมชนสายปรับแต่ง — หลายตัวปิดการพักของ CPU ทำให้ร้อนและกินไฟตลอด ลองทีละตัวแล้ววัด FPS · plan เดิมถูก backup ย้อนได้ (ย้อน = ลบ plan ที่เพิ่ม)",
+                    Foreground = Theme.Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 0, 8)
+                });
+                foreach (var pk in PowerPlans.Pack)
+                {
+                    var cur = plans.FirstOrDefault(x => x.Guid == pk.Guid);
+                    var left = new StackPanel();
+                    left.Children.Add(Title(pk.Name, cur?.Active == true ? Dlg.Pill("● ใช้อยู่", Theme.Low) : cur != null ? Dlg.Pill("มีแล้ว", Theme.Muted) : null));
+                    if (cur != null && !string.Equals(cur.Name, pk.Name, StringComparison.OrdinalIgnoreCase))
+                        left.Children.Add(new TextBlock { Text = "ชื่อใน Windows: " + cur.Name, Foreground = Theme.Muted, FontSize = 12, Margin = new Thickness(0, 3, 0, 0) });
+                    if (cur?.Active == true) { _sp.Children.Add(Card(left)); continue; }
+                    var b = new Button { Content = cur != null ? "ใช้" : "เพิ่ม + ใช้", MinWidth = 90 };
+                    string id = pk.Id;
+                    b.Click += (s, e) => Do("กำลังเปลี่ยน power plan...", () => PowerPlans.UsePack(id));
+                    _sp.Children.Add(Card(left, b));
+                }
             }
             if (_recId == "balanced")
             {
