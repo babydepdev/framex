@@ -156,6 +156,7 @@ namespace FrameX.Ui
             var nav = new StackPanel();
             nav.Children.Add(T("ภาพรวม", 11, Theme.Muted, FontWeights.SemiBold, new Thickness(22, 0, 0, 6)));
             nav.Children.Add(PcSideItem());
+            nav.Children.Add(PowerSideItem());
             nav.Children.Add(T("หมวด", 11, Theme.Muted, FontWeights.SemiBold, new Thickness(22, 14, 0, 6)));
             nav.Children.Add(SideItem("All", "ทั้งหมด"));
             foreach (var c in Engine.Categories) nav.Children.Add(SideItem(c.Key, (string)c.Value));
@@ -379,6 +380,42 @@ namespace FrameX.Ui
                 _mainCol.Visibility = Visibility.Visible;
             };
             return rb;
+        }
+
+        private TextBlock _planLabel;
+
+        /// <summary>เมนู Power plan ใน sidebar: เปิดหน้าเลือก plan (รวมชุด Atom) + แสดง plan ที่ใช้อยู่</summary>
+        private UIElement PowerSideItem()
+        {
+            var dp = new DockPanel();
+            var ic = Glass.Icon("", 14, Theme.Text);   // สายฟ้า
+            ic.Width = 20; ic.Margin = new Thickness(0, 0, 10, 0);
+            DockPanel.SetDock(ic, Dock.Left);
+            dp.Children.Add(ic);
+            var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            sp.Children.Add(new TextBlock { Text = "Power plan", TextTrimming = TextTrimming.CharacterEllipsis });
+            _planLabel = new TextBlock { Foreground = Theme.Muted, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis };
+            sp.Children.Add(_planLabel);
+            dp.Children.Add(sp);
+            // ไม่ใช่หน้าในหน้าต่างหลัก -> กดแล้วเปิดหน้าต่าง Power plan และไม่ค้างสถานะถูกเลือก
+            var rb = new RadioButton { Content = dp, Style = (Style)Theme.Dict["SideItem"], GroupName = "power", HorizontalContentAlignment = HorizontalAlignment.Stretch, ToolTip = "เลือก / เพิ่ม power plan (รวมชุด Atom 20 แบบ)" };
+            ToolTipService.SetInitialShowDelay(rb, 600);
+            System.Windows.Automation.AutomationProperties.SetName(rb, "Power plan");
+            rb.Click += (s, e) => { rb.IsChecked = false; Guard(ShowPower); };
+            // อัปเดตชื่อ plan ที่ใช้อยู่ทุกครั้งที่กลับมาที่หน้าต่างหลัก (เช่น หลังปิดหน้าต่าง Power plan)
+            Activated += (s, e) => RefreshPlanLabel();
+            RefreshPlanLabel();
+            return rb;
+        }
+
+        private void RefreshPlanLabel()
+        {
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                string name;
+                try { name = PowerPlans.List().FirstOrDefault(x => x.Active)?.Name; } catch { name = null; }
+                Dispatcher.BeginInvoke(new Action(() => { if (_planLabel != null) _planLabel.Text = name == null ? "" : "ใช้อยู่: " + name; }));
+            });
         }
 
         private UIElement SideItem(string key, string label)
