@@ -492,12 +492,14 @@ namespace FrameX.Ui
             right.Children.Add(risk);
             r.Cb = new CheckBox { Tag = r, Margin = new Thickness(6, 0, 0, 0) };
             System.Windows.Automation.AutomationProperties.SetName(r.Cb, r.T.Id);
+            // สวิตช์ = ใช้ / ย้อนรายการนี้ทันที (ไม่ต้องกด ปรับแต่ง)
             r.Cb.Click += (s, e) =>
             {
-                var row = (Row)((CheckBox)s).Tag;
-                if (_busy) { ((CheckBox)s).IsChecked = row.En; return; }
-                row.En = ((CheckBox)s).IsChecked == true;
-                MarkCustom(); UpdateCounts();
+                var cb = (CheckBox)s;
+                var row = (Row)cb.Tag;
+                if (_busy) { cb.IsChecked = row.En; return; }
+                bool on = cb.IsChecked == true;
+                Guard(() => ToggleRow(row, on));
             };
             right.Children.Add(r.Cb);
             Grid.SetColumn(right, 2); g.Children.Add(right);
@@ -593,11 +595,12 @@ namespace FrameX.Ui
         }
 
         /// <summary>งานหนักรันใน background thread — UI ไม่ค้าง, clear busy ใน finally เสมอ</summary>
-        private void RunBusy(string msg, Action work, Action after = null, bool showLog = true)
+        /// <param name="readOnly">งานอ่านอย่างเดียว (ปิดหน้าต่างกลางทางได้) — ไม่ระบุ = เท่ากับ !showLog</param>
+        private void RunBusy(string msg, Action work, Action after = null, bool showLog = true, bool? readOnly = null)
         {
             if (_busy) return;
             if (showLog && _tabLog != null) _tabLog.IsChecked = true;   // งานที่ผู้ใช้สั่ง -> เปิดแท็บบันทึกให้เห็นความคืบหน้า
-            _busyReadOnly = !showLog;   // ตรวจสถานะ / ตรวจเครื่อง = อ่านอย่างเดียว ปิดหน้าต่างกลางทางได้
+            _busyReadOnly = readOnly ?? !showLog;   // ตรวจสถานะ / ตรวจเครื่อง = อ่านอย่างเดียว ปิดหน้าต่างกลางทางได้
             SetBusy(true, msg);
             _cancel = false;
             Task.Run(() =>
@@ -704,7 +707,7 @@ namespace FrameX.Ui
                 _stSelSub.Text = $"ความเสี่ยงสูง {high} · ต้องรีสตาร์ท {reboot}";
                 _stSelSub.Foreground = high > 0 ? Theme.High : Theme.Muted;
                 _stPreset.Text = PresetName(_preset);
-                _stPresetSub.Text = _dry != null && _dry.IsChecked == true ? "โหมดจำลอง — ไม่แก้ไขจริง" : "กด ปรับแต่ง เพื่อใช้";
+                _stPresetSub.Text = _dry != null && _dry.IsChecked == true ? "โหมดจำลอง — ไม่แก้ไขจริง" : _preset != null ? "กด ปรับแต่ง เพื่อใช้ทั้งชุด" : "เปิด/ปิดสวิตช์ = ใช้ทันที";
             }
         }
 
@@ -962,17 +965,73 @@ namespace FrameX.Ui
             });
         }
 
+        /// <summary>
+        /// กดสวิตช์ของแถว: เปิด = ใช้รายการนี้ทันที (มี backup), ปิด = ย้อนเป็นค่าก่อนใช้โปรแกรม — ไม่ต้องกด ปรับแต่ง
+        /// หมวด Game Booster ยังเป็นแค่การเลือกว่าจะทำอะไรตอนกด เร่งเกม (เช่น ปิดโปรแกรมเบื้องหลัง ไม่ควรเกิดตอนแค่กดสวิตช์)
+        /// </summary>
+        private void ToggleRow(Row r, bool on)
+        {
+            void SetOn(bool v) { r.En = v; r.Cb.IsChecked = v; MarkCustom(); UpdateCounts(); }
+            bool dry = _dry.IsChecked == true;
+            if (r.T.Category == "Booster")
+            {
+                SetOn(on);
+                if (on) Fmo.Log($"เลือก '{r.T.Name}' แล้ว — จะทำตอนกด เร่งเกม", LogLevel.OK);
+                return;
+            }
+            if (on)
+            {
+                if (!dry && r.T.Risk == "High" && !Confirm($"'{r.T.Name}' ความเสี่ยงสูง — ยืนยันใช้ไหม?")) { SetOn(false); return; }
+                SetOn(true);
+                RunRow(r, true, dry, showLog: dry);
+                return;
+            }
+            SetOn(false);
+            // ยังไม่เคยใช้กับเครื่อง / ไม่รองรับ -> แค่เอาออกจากชุด ไม่มีอะไรให้ย้อน
+            if (r.State.Text == Engine.StOff || r.State.Text == Engine.StNA) return;
+            if (dry) { Fmo.Log($"จำลอง: จะย้อน '{r.T.Name}' กลับเป็นค่าก่อนใช้โปรแกรม", LogLevel.OK); return; }
+            RunRow(r, false, false, showLog: false);
+        }
+
         private void ApplySingle(Row r, bool dry)
         {
             if (!dry && r.T.Risk == "High" && !Confirm($"'{r.T.Name}' ความเสี่ยงสูง — ยืนยันใช้ไหม?")) return;
-            var p = r.P.Clone();
-            RunBusy("กำลังทำงาน: " + r.T.Id, () => Engine.RunSingle(r.T.Id, p, dry), () => { if (!dry) Dispatcher.BeginInvoke(new Action(CheckStatus), DispatcherPriority.Background); });
+            RunRow(r, true, dry, showLog: true);
         }
 
         private void RevertRow(Row r)
         {
             if (!Confirm($"ย้อน '{r.T.Name}' กลับเป็นค่าก่อนใช้โปรแกรม?")) return;
-            RunBusy("กำลังย้อนกลับ: " + r.T.Id, () => Backup.RevertTweak(r.T.Id), () => Dispatcher.BeginInvoke(new Action(CheckStatus), DispatcherPriority.Background));
+            RunRow(r, false, false, showLog: true);
+        }
+
+        /// <summary>ใช้ / ย้อน tweak เดียว แล้วตรวจสถานะเฉพาะแถวนั้น (เร็วกว่าตรวจทั้งหมด) + ให้สวิตช์ตรงกับผล</summary>
+        /// <param name="showLog">false = ไม่สลับไปแท็บบันทึก (กดสวิตช์) — ยกเว้นมีปัญหา</param>
+        private void RunRow(Row r, bool on, bool dry, bool showLog)
+        {
+            var p = r.P.Clone();
+            bool wasApplied = r.State.Text == Engine.StOn || r.State.Text == Engine.StPartial;
+            string result = null, state = null;
+            string verb = dry ? "กำลังจำลอง: " : on ? "กำลังใช้: " : "กำลังย้อนกลับ: ";
+            RunBusy(verb + r.T.Name, () =>
+            {
+                if (on) result = Engine.RunSingle(r.T.Id, p, dry);
+                else result = Backup.RevertTweak(r.T.Id) ? "OK" : "Failed";
+                if (!dry) state = Engine.State(r.T, p);
+            }, () =>
+            {
+                if (state != null) SetState(r, state);
+                if (dry) return;
+                bool ok = result == "OK" || result == "Partial";
+                // ใช้ไม่สำเร็จ / ถูกข้าม -> สวิตช์กลับเป็นปิด (Game Booster คงการเลือกเดิมไว้)
+                if (on && !ok && r.T.Category != "Booster") { r.En = false; r.Cb.IsChecked = false; }
+                if (on && ok && r.T.Category != "Booster" && !r.En) { r.En = true; r.Cb.IsChecked = true; MarkCustom(); }
+                if (!on && r.T.Category != "Booster" && r.En) { r.En = false; r.Cb.IsChecked = false; MarkCustom(); }
+                if (on && ok) Fmo.Log($"ใช้ '{r.T.Name}' แล้ว{(r.T.Reboot ? " — ต้องรีสตาร์ทเครื่องเพื่อให้มีผลเต็มที่" : "")}", r.T.Reboot ? LogLevel.WARN : LogLevel.OK);
+                // มีปัญหา -> เปิดแท็บบันทึกให้เห็นสาเหตุ
+                if ((on && result != "OK") || (!on && result != "OK" && wasApplied)) _tabLog.IsChecked = true;
+                SaveLast();
+            }, showLog: showLog, readOnly: false);
         }
 
         private void RestoreFile(string file)
