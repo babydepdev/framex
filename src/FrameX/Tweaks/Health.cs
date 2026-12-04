@@ -43,6 +43,9 @@ namespace FrameX.Tweaks
             });
             // ---- 2) ปัญหาที่เกิดซ้ำตอนเล่นจริง
             Add("สรุปการเล่นล่าสุด", 1, () => PlayStats.Recurring());
+            // ---- 2b) FPS ตกหลังเปลี่ยน driver/tweak, เซิร์ฟที่ FPS ต่ำผิดปกติ, สิ่งที่ทำให้กระตุกซ้ำ ๆ (เฉพาะเรื่องที่ควรดู)
+            Add("ประวัติ FPS", 1, () => FpsHistory.Findings(FpsHistory.Points()).Where(x => x.Level == "WARN" || x.Level == "BAD"));
+            Add("สาเหตุกระตุก", 1, () => Stutter.Findings().Where(x => x.Level == "WARN" || x.Level == "BAD"));
             // ---- 3) เครื่อง (รวม overlay / RGB / พื้นที่ / update channel)
             Add("ตรวจเครื่อง", 2, () => Diagnostics.Run(Diagnostics.Detect()));
             // ---- 4) เซิร์ฟจาก log

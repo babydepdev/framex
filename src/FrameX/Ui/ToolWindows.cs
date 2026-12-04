@@ -13,12 +13,12 @@ namespace FrameX.Ui
     /// <summary>แสดงรายการผล (Finding) ทั่วไป — ใช้กับผลวัด FPS / A/B / crash / เครือข่าย / drift</summary>
     public sealed class FindingsWindow : Window
     {
-        public FindingsWindow(Window owner, string title, IEnumerable<Finding> findings, string header = null, string okText = null)
+        public FindingsWindow(Window owner, string title, IEnumerable<Finding> findings, string header = null, string okText = null, string closeText = null)
         {
             Dlg.Setup(this, owner, title, 920, 640);
             var dp = new DockPanel { Margin = new Thickness(18) };
             var btns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
-            var close = new Button { Content = okText == null ? "ปิด" : "ไม่ใช่ตอนนี้", Margin = new Thickness(0, 0, 8, 0) };
+            var close = new Button { Content = closeText ?? (okText == null ? "ปิด" : "ไม่ใช่ตอนนี้"), Margin = new Thickness(0, 0, 8, 0) };
             close.Click += (s, e) => { if (okText == null) Close(); else DialogResult = false; };
             btns.Children.Add(close);
             if (okText != null)

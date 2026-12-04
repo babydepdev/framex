@@ -23,6 +23,15 @@ namespace FrameX.Tweaks
         public bool GameRunning;
         // NUI = process ChromeBrowser ของ FiveM (HUD / โทรศัพท์ / inventory ของเซิร์ฟ) — % ของ CPU ทั้งเครื่อง
         public double GameCpu = -1, NuiCpu = -1, NuiGpu = -1, NuiRamMB = -1; public int NuiCount;
+        /// <summary>โปรแกรมอื่นที่ใช้ CPU/GPU/ดิสก์ในวินาทีนั้น (เฉพาะเมื่อ Sampler.TrackOthers) — ใช้หาว่าอะไรทำให้กระตุก</summary>
+        public List<ProcLoad> Others;
+    }
+
+    /// <summary>ภาระของโปรแกรมหนึ่งใน 1 วินาที: CPU = % ของทั้งเครื่อง, GPU = % (3D), ดิสก์ = MB/s</summary>
+    public sealed class ProcLoad
+    {
+        public string Name; public double Cpu = -1, Gpu = -1, IoMBps = -1;
+        public override string ToString() => $"{Name} cpu {Cpu:0.0}% gpu {Gpu:0.0}% io {IoMBps:0.0}MB/s";
     }
 
     /// <summary>สรุปผลระหว่างการวัด</summary>
@@ -106,6 +115,36 @@ namespace FrameX.Tweaks
         private AmdGpu _amd;
         public bool HasGpuSensors => _smi != null || _amd != null;
         private readonly Dictionary<int, (TimeSpan cpu, DateTime at)> _cpuPrev = new Dictionary<int, (TimeSpan, DateTime)>();
+        private readonly Dictionary<int, (ulong bytes, DateTime at)> _ioPrev = new Dictionary<int, (ulong, DateTime)>();
+        /// <summary>เก็บภาระของโปรแกรมอื่นทุกวินาทีด้วย (Auto mode ตอนเล่น) — ใช้ CPU เพิ่มเล็กน้อย</summary>
+        public bool TrackOthers;
+        // process ที่เปิดอ่านไม่ได้ (process ของระบบที่ถูกป้องกัน) — ข้ามไปเลย ไม่ต้องลอง (และ throw) ทุกวินาที
+        private readonly HashSet<int> _denied = new HashSet<int>();
+
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct IO_COUNTERS { public ulong ReadOps, WriteOps, OtherOps, ReadBytes, WriteBytes, OtherBytes; }
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)] private static extern bool GetProcessIoCounters(IntPtr h, out IO_COUNTERS c);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr h);
+        private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+
+        /// <summary>อ่าน+เขียนดิสก์ของ process (MB/s) ระหว่าง 2 รอบ</summary>
+        private double ProcIo(int pid)
+        {
+            IntPtr h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+            if (h == IntPtr.Zero) return -1;
+            try
+            {
+                if (!GetProcessIoCounters(h, out var c)) return -1;
+                ulong bytes = c.ReadBytes + c.WriteBytes;
+                var now = DateTime.UtcNow;
+                if (!_ioPrev.TryGetValue(pid, out var prev)) { _ioPrev[pid] = (bytes, now); return -1; }
+                _ioPrev[pid] = (bytes, now);
+                double el = (now - prev.at).TotalSeconds;
+                return el <= 0 || bytes < prev.bytes ? -1 : (bytes - prev.bytes) / 1048576.0 / el;
+            }
+            finally { CloseHandle(h); }
+        }
 
         /// <summary>% CPU ทั้งเครื่องของ process (จาก TotalProcessorTime ระหว่าง 2 รอบ)</summary>
         private double ProcCpu(System.Diagnostics.Process p, HashSet<int> alive)
@@ -119,7 +158,7 @@ namespace FrameX.Tweaks
                 double el = (now - prev.at).TotalMilliseconds;
                 return el <= 0 ? -1 : Math.Max(0, (cpu - prev.cpu).TotalMilliseconds / (el * Environment.ProcessorCount) * 100);
             }
-            catch { return -1; }
+            catch { _denied.Add(p.Id); return -1; }
         }
 
         public Sampler(int pid) { _pid = pid; _vramTotal = Vram.TotalMB(); }
@@ -190,8 +229,10 @@ namespace FrameX.Tweaks
             s.DpcPct = Nv(_dpc);
             s.IntPct = Nv(_int);
 
-            // ---- CPU ของตัวเกม + NUI (FiveM_*ChromeBrowser)
+            // ---- CPU ของตัวเกม + NUI (FiveM_*ChromeBrowser) [+ โปรแกรมอื่นเมื่อ TrackOthers]
             var nuiPids = new HashSet<string>();
+            var others = TrackOthers ? new Dictionary<int, ProcLoad>() : null;
+            var seen = new HashSet<int>();
             try
             {
                 var alive = new HashSet<int>();
@@ -201,7 +242,13 @@ namespace FrameX.Tweaks
                     using (p)
                     {
                         string n; try { n = p.ProcessName; } catch { continue; }
-                        if (!n.StartsWith("FiveM", StringComparison.OrdinalIgnoreCase)) continue;
+                        if (!n.StartsWith("FiveM", StringComparison.OrdinalIgnoreCase))
+                        {
+                            seen.Add(p.Id);
+                            if (others != null && p.Id > 4 && p.Id != SelfPid && !_denied.Contains(p.Id))
+                                others[p.Id] = new ProcLoad { Name = n, Cpu = ProcCpu(p, alive), IoMBps = ProcIo(p.Id) };
+                            continue;
+                        }
                         if (n.IndexOf("ChromeBrowser", StringComparison.OrdinalIgnoreCase) >= 0)
                         {
                             s.NuiCount++; nuiPids.Add(p.Id.ToString(Fmo.IC));
@@ -214,6 +261,8 @@ namespace FrameX.Tweaks
                 if (anyNui) s.NuiCpu = nui;
                 if (s.NuiCount > 0) s.NuiRamMB = ram;
                 foreach (var gone in _cpuPrev.Keys.Where(k => !alive.Contains(k)).ToList()) _cpuPrev.Remove(gone);
+                if (others != null) foreach (var gone in _ioPrev.Keys.Where(k => !others.ContainsKey(k)).ToList()) _ioPrev.Remove(gone);
+                _denied.RemoveWhere(x => !seen.Contains(x));
             }
             catch { }
 
@@ -308,8 +357,19 @@ namespace FrameX.Tweaks
             }
             s.ZoneTempC = _lastZone;
             s.GameRunning = _pid > 0;
+            if (others != null)
+            {
+                if (s.GpuByPid != null) foreach (var kv in s.GpuByPid) if (others.TryGetValue(kv.Key, out var o)) o.Gpu = Math.Min(100, kv.Value);
+                // เก็บเฉพาะตัวที่มีภาระจริง (สูงสุด 8 ตัว) — หลายชั่วโมงก็ไม่กิน RAM
+                s.Others = others.Values
+                    .Where(o => o.Cpu >= 2 || o.Gpu >= 3 || o.IoMBps >= 5)
+                    .OrderByDescending(o => Math.Max(o.Cpu, 0) + Math.Max(o.Gpu, 0) + Math.Max(o.IoMBps, 0) / 5)
+                    .Take(8).ToList();
+            }
             return s;
         }
+
+        private static readonly int SelfPid = System.Diagnostics.Process.GetCurrentProcess().Id;
 
         /// <summary>NVIDIA clocks_event_reasons ที่เป็นความร้อนจริง: 0x20 SW thermal + 0x40 HW thermal
         /// (ไม่รวม 0x08 HW slowdown เพราะเกิดจาก power brake ได้ด้วย)</summary>

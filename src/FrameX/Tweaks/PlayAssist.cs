@@ -120,7 +120,7 @@ namespace FrameX.Tweaks
         }
 
         // ---------------------------------------------------------------- สรุปหลังเล่น
-        public static void NotifySummary(MonSummary m, FrameMeter.Result fps, DateTime start, DateTime end)
+        public static void NotifySummary(MonSummary m, FrameMeter.Result fps, DateTime start, DateTime end, Stutter.Report stutter = null)
         {
             double minutes = (end - start).TotalMinutes;
             if (minutes < PlayStats.MinMinutes) return;
@@ -130,6 +130,7 @@ namespace FrameX.Tweaks
             var flags = (last?["Flags"] as List<object> ?? new List<object>()).Select(x => Convert.ToString(x, Fmo.IC)).ToList();
             var parts = new List<string>();
             if (fps != null && fps.Frames > 100) parts.Add($"FPS เฉลี่ย {fps.AvgFps:0} · 1% low {fps.Low1Fps:0}");
+            if (stutter != null && stutter.PerMin >= 1) parts.Add(Stutter.Short(stutter));
             if (m != null)
             {
                 if (m.GpuTempMax > 0) parts.Add($"การ์ดจอสูงสุด {m.GpuTempMax:0}°C");

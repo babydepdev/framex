@@ -207,6 +207,8 @@ namespace FrameX.Tweaks
         public const uint PREFERRED_PSTATE = 0x1057EB71;     // 274197361 : 1 = Prefer maximum performance
         public const uint PRERENDERLIMIT = 0x007BA09E;       // 8102046   : 1 = Low latency (max pre-rendered frames 1)
         public const uint QUALITY_ENHANCEMENTS = 0x00CE2691; // 13510289  : 0 quality / 10 performance / 20 high performance / 0xFFFFFFF6 high quality
+        public const uint FRL_FPS = 0x10835002;              // 277041154 : Max Frame Rate (Frame Rate Limiter V3) 0 = ปิด, 1-1023 = FPS
+        public const int FrlMax = 1023;
 
         public static void WriteNip(string profileName, IEnumerable<string> exes, IList<KeyValuePair<uint, long>> settings, string path)
         {

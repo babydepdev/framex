@@ -431,11 +431,50 @@ namespace FrameX.Tweaks
             return (a, d);
         }
 
-        public static int SetPlugins(bool enable)
+        public static int SetPlugins(bool enable) => MoveAside(PluginsDir, PluginsOff, enable, "plugins");
+
+        // ================================================================ mods ฝั่ง client (FiveM.app\mods: .rpf กราฟิก/texture/เสียง) — ย้ายออก/คืน ไม่ลบ
+        // ใช้ได้เฉพาะเซิร์ฟที่ไม่บังคับ pure mode — texture/graphics mod เพิ่ม VRAM และเวลาโหลด
+        public static string ModsDir => System.IO.Path.Combine(FiveM.Paths().App, "mods");
+        public static string ModsOff => System.IO.Path.Combine(FiveM.Paths().App, "mods.disabled-by-5m");
+
+        public sealed class ModsInfo { public int Active, Disabled; public long ActiveBytes, DisabledBytes; public List<(string name, long bytes)> Files = new List<(string, long)>(); }
+
+        public static ModsInfo ModsState()
         {
-            if (FiveM.Running()) throw new FmoException("ปิด FiveM ก่อน (เกมโหลด plugins ตอนเริ่ม)");
-            string from = enable ? PluginsOff : PluginsDir, to = enable ? PluginsDir : PluginsOff;
-            if (!Directory.Exists(from)) { Fmo.Log(enable ? "ไม่มี plugins ที่ถูกปิดไว้" : "โฟลเดอร์ plugins ว่าง", LogLevel.WARN); return 0; }
+            var m = new ModsInfo();
+            foreach (var (dir, on) in new[] { (ModsDir, true), (ModsOff, false) })
+            {
+                if (!Directory.Exists(dir)) continue;
+                foreach (var e in Directory.GetFileSystemEntries(dir))
+                {
+                    long b = 0;
+                    try { b = File.Exists(e) ? new FileInfo(e).Length : SizeOf(new DirectoryInfo(e), 0); } catch { }
+                    if (on) { m.Active++; m.ActiveBytes += b; m.Files.Add((System.IO.Path.GetFileName(e), b)); }
+                    else { m.Disabled++; m.DisabledBytes += b; }
+                }
+            }
+            m.Files = m.Files.OrderByDescending(x => x.bytes).ToList();
+            return m;
+        }
+
+        /// <summary>ขนาดโฟลเดอร์ (ไม่ตาม junction/symlink, ลึกสุด 8 ชั้น)</summary>
+        private static long SizeOf(DirectoryInfo d, int depth)
+        {
+            if (depth > 8 || (d.Attributes & FileAttributes.ReparsePoint) != 0) return 0;
+            long t = 0;
+            try { foreach (var f in d.GetFiles()) t += f.Length; foreach (var c in d.GetDirectories()) t += SizeOf(c, depth + 1); } catch { }
+            return t;
+        }
+
+        public static int SetMods(bool enable) => MoveAside(ModsDir, ModsOff, enable, "mods");
+
+        /// <summary>ย้ายทั้งโฟลเดอร์ไปพักไว้ / ย้ายกลับ (ใช้กับ plugins และ mods)</summary>
+        private static int MoveAside(string onDir, string offDir, bool enable, string what)
+        {
+            if (FiveM.Running()) throw new FmoException($"ปิด FiveM ก่อน (เกมโหลด {what} ตอนเริ่ม)");
+            string from = enable ? offDir : onDir, to = enable ? onDir : offDir;
+            if (!Directory.Exists(from)) { Fmo.Log(enable ? $"ไม่มี {what} ที่ถูกปิดไว้" : $"โฟลเดอร์ {what} ว่าง", LogLevel.WARN); return 0; }
             // ความปลอดภัย: ตรึง FiveM.app (และทั้งสายข้างบน) ไว้ + ตรวจว่าไม่ถูก redirect ด้วย junction
             // ไม่งั้นโปรแกรมอื่นทำให้ admin ย้าย DLL ไปวางในโฟลเดอร์ระบบได้
             int n = 0;
@@ -467,7 +506,7 @@ namespace FrameX.Tweaks
                         }
                 }
             }
-            Fmo.Log($"{(enable ? "เปิด" : "ปิด")} plugins {n} รายการ ({(enable ? "ย้ายกลับไป plugins" : "ย้ายไป " + to)})", LogLevel.OK);
+            Fmo.Log($"{(enable ? "เปิด" : "ปิด")} {what} {n} รายการ ({(enable ? "ย้ายกลับไป " + what : "ย้ายไป " + to)})", LogLevel.OK);
             return n;
         }
 
@@ -542,6 +581,20 @@ namespace FrameX.Tweaks
                 if (gb >= 1) f.Add(new Finding("INFO", "ดิสก์", $"ไฟล์เกมของ build/client เก่าใน game-storage ประมาณ {gb:0.0} GB ที่ไม่ได้ใช้", "เมนู เครื่องมือ > ล้างไฟล์ build เก่าของ FiveM"));
                 double nui = NuiContexts().Where(x => (DateTime.Now - x.LastUsed).TotalDays > 30).Sum(x => x.MB);
                 if (nui >= 200) f.Add(new Finding("INFO", "ดิสก์", $"NUI storage ของเซิร์ฟที่ไม่ได้เข้าเกิน 30 วัน {nui:0} MB", "เมนู เครื่องมือ > ล้าง NUI storage ของเซิร์ฟเก่า"));
+            }
+            catch { }
+            try
+            {
+                var mods = ModsState();
+                if (mods.Active > 0)
+                {
+                    // VRAM เต็มซ้ำ ๆ + มี mods = ผู้ต้องสงสัยอันดับต้น
+                    var recent = PlayStats.History(); recent = recent.Skip(Math.Max(0, recent.Count - 6)).ToList();
+                    int vramFull = recent.Count(p => (p["Flags"] as List<object> ?? new List<object>()).Any(x => Convert.ToString(x, Fmo.IC) == "VramFull"));
+                    string big = string.Join(", ", mods.Files.Take(3).Select(x => $"{x.name} {x.bytes / 1048576.0:0} MB"));
+                    f.Add(new Finding(vramFull >= 2 ? "WARN" : "INFO", "mods", $"มี mods ฝั่ง client {mods.Active} รายการ ({mods.ActiveBytes / 1073741824.0:0.0} GB) ใน FiveM.app\\mods — {big}" + (vramFull >= 2 ? $" · VRAM เต็ม {vramFull}/{recent.Count} ครั้งที่เล่นล่าสุด" : ""),
+                        "ใช้ได้เฉพาะเซิร์ฟที่อนุญาต — texture/graphics mod เพิ่ม VRAM และเวลาโหลด ถ้า FPS ต่ำ/texture หาย ลองปิด (เมนู เครื่องมือ > ปิด mods — ย้ายออก ไม่ลบ)") { ActionId = "mods-off", ActionLabel = "ปิด mods" });
+                }
             }
             catch { }
             return f;

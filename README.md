@@ -41,7 +41,8 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 -Benchmark [-Runs 3] -Seconds 60 -Label before     -Report     -Graphics Auto|FPS|Competitive|Balanced
 -AbTest <tweak> [-Rounds 2] [-Seconds 30]     -Monitor [-Seconds 60]     -Crashes [-Days 30]
 -NetTest <ip:port|cfx.re/join/xxx> [-Label x]     -Drift [-Reapply]
--Servers [-Days 30]     -CleanBuilds [-DryRun]     -CleanNui [-Days 30] [-DryRun]     -Plugins on|off     -Channel production|beta|canary
+-Servers [-Days 30]     -CleanBuilds [-DryRun]     -CleanNui [-Days 30] [-DryRun]     -Plugins on|off     -Mods on|off     -Channel production|beta|canary
+-Fps     -Profiler <file.json> [-Frames 500]
 -CleanCache     -Boost     -Watch     -ExportConfig x.json     -FiveMPath <dir>     -selftest
 ```
 
@@ -72,6 +73,8 @@ src/FrameX/
   Tweaks/Drift.cs         จำ tweak ที่ apply (config\applied.json) + ตรวจ/แจ้งเตือนเมื่อ Windows Update เปลี่ยนกลับ
   Tweaks/FiveMInsight.cs  อ่าน log FiveM แยกราย server (เวลาเข้า, SCRIPT ERROR, ค้าง, asset ระหว่างเล่น, ดาวน์โหลดล้มเหลว), ล้าง game-storage ของ build เก่า, NUI storage, plugins, update channel
   Tweaks/Doctor.cs        วิเคราะห์ crash (Event Log + log FiveM), ทดสอบ ping/jitter/loss, โปรแกรมที่ชนกับ FiveM
+  Tweaks/FpsInsight.cs    ประวัติ FPS จากการเล่นจริง (แยกเซิร์ฟ / ก่อน-หลังเปลี่ยน driver / tweak), หาสาเหตุกระตุก (จับคู่เฟรมกระตุกกับโปรแกรมที่แย่ง CPU/GPU/ดิสก์), แนะนำค่าจำกัด FPS
+  Tweaks/ScriptProfiler.cs อ่านไฟล์จาก 'profiler saveJSON' (F8 ใน FiveM) จัดอันดับ resource ของเซิร์ฟตาม ms ต่อเฟรม + ข้อความส่งแอดมิน
   Ui/                     WPF: MainWindow, SetupWindow, Dialogs, ToolWindows (ผลลัพธ์ / A/B / Live monitor), Theme
 config/presets/*.json     safe / balanced / extreme (ฝังใน exe)
 build.ps1                 build + copy ไป dist

@@ -506,6 +506,80 @@ namespace FrameX.Tweaks
                 if (r.Frames != 1000 || Math.Abs(r.AvgFps - 1000.0 * 1000 / (990 * 10 + 10 * 50)) > 0.5 || Math.Abs(r.Low1Fps - 20) > 0.5)
                     fails.Add($"FrameMeter: frames {r.Frames} avg {r.AvgFps:0.0} low {r.Low1Fps:0.0}");
             }
+
+            // เฟรมกระตุก: 10 ms ปกติ, แทรก 40 ms 3 ครั้ง (นับ) + 20 ms 1 ครั้ง (ไม่ถึง 25 ms ไม่นับ) + 40 ms ตอนต้น (ยังไม่มีค่าปกติ ไม่นับ)
+            using (var fm = new FrameMeter("selftest"))
+            {
+                fm.Feed("Application,MsBetweenPresents");
+                long t = 0;
+                void F(double ms) { t += (long)ms; fm.FakeNow = t; fm.Feed("x," + ms.ToString(Fmo.IC)); }
+                F(40);
+                for (int i = 0; i < 300; i++) { F(i == 100 || i == 200 || i == 250 ? 40 : i == 150 ? 20 : 10); }
+                if (fm.HitchCount != 3 || fm.Hitches().Count != 3) fails.Add($"FrameMeter hitch: นับได้ {fm.HitchCount} (ต้อง 3)");
+            }
+
+            // สาเหตุกระตุก: Defender ใช้ CPU เฉพาะวินาทีที่กระตุก -> ต้องเป็นผู้ต้องสงสัย, Discord ใช้ GPU ตลอด -> ไม่ใช่
+            try
+            {
+                var t0 = new DateTime(2026, 1, 1, 20, 0, 0);
+                var samples = new List<MonSample>(); var hitches = new List<DateTime>();
+                for (int i = 0; i < 120; i++)
+                {
+                    bool bad = i % 10 == 5;
+                    var s = new MonSample { Time = t0.AddSeconds(i), CpuUtil = 40, Others = new List<ProcLoad> { new ProcLoad { Name = "Discord", Cpu = 1, Gpu = 12, IoMBps = 0 } } };
+                    if (bad) { s.Others.Add(new ProcLoad { Name = "MsMpEng", Cpu = 30, Gpu = 0, IoMBps = 40 }); hitches.Add(t0.AddSeconds(i).AddMilliseconds(-400)); }
+                    samples.Add(s);
+                }
+                var rep = Stutter.Analyze(samples, hitches, hitches.Count, 2);
+                if (!rep.Suspects.Any(x => x.Key == "cpu:msmpeng")) fails.Add("Stutter: ไม่เจอ MsMpEng ที่ใช้ CPU ตอนกระตุก");
+                if (rep.Suspects.Any(x => x.Key.EndsWith(":discord", StringComparison.Ordinal))) fails.Add("Stutter: Discord ที่ทำงานตลอดไม่ควรถูกสงสัย");
+                if (rep.HitchSeconds != 12) fails.Add($"Stutter: วินาทีที่กระตุก {rep.HitchSeconds} (ต้อง 12)");
+                var back = Stutter.Report.From(Json.Parse(Json.Serialize(rep.ToJObj(), false)) as JObj);
+                if (back == null || back.Suspects.Count != rep.Suspects.Count) fails.Add("Stutter: JSON round-trip");
+            }
+            catch (Exception e) { fails.Add("Stutter: " + e.Message); }
+
+            // profiler: X + B/E, ชื่อ resource จาก url / "(res)" / args.resource, event ซ้อนไม่นับซ้ำ, เฟรมจาก event "Frame"
+            try
+            {
+                var ev = new List<object>();
+                JObj E(string ph, string name, double ts, double dur = -1, JObj args = null)
+                {
+                    var o = new JObj { ["ph"] = ph, ["name"] = name, ["ts"] = ts, ["pid"] = 1L, ["tid"] = 1L };
+                    if (dur >= 0) o["dur"] = dur; if (args != null) o["args"] = args; return o;
+                }
+                for (int i = 0; i < 20; i++)
+                {
+                    double f0 = i * 10000;   // เฟรมละ 10 ms (µs)
+                    ev.Add(E("X", "Frame", f0, 10000));
+                    ev.Add(E("X", "tick (heavyhud)", f0 + 100, 2000));
+                    ev.Add(E("X", "inner", f0 + 200, 1000, new JObj { ["data"] = new JObj { ["url"] = "@heavyhud/client.lua" } }));   // ซ้อนใน tick เดียวกัน
+                    ev.Add(E("B", "event: x", f0 + 3000, -1, new JObj { ["resource"] = "phone" }));
+                    ev.Add(E("E", "", f0 + 3500));
+                }
+                var r = ScriptProfiler.AnalyzeJson(new JObj { ["traceEvents"] = ev }, 500);
+                var hud = r.Resources.FirstOrDefault(x => x.Name == "heavyhud"); var ph2 = r.Resources.FirstOrDefault(x => x.Name == "phone");
+                if (!r.FramesFromFile || r.Frames != 20) fails.Add($"Profiler: frames {r.Frames}");
+                if (hud == null || Math.Abs(hud.MsPerFrame - 2.0) > 0.01) fails.Add($"Profiler: heavyhud {hud?.MsPerFrame:0.000} ms/เฟรม (ต้อง 2.0)");
+                if (ph2 == null || Math.Abs(ph2.MsPerFrame - 0.5) > 0.01) fails.Add($"Profiler: phone {ph2?.MsPerFrame:0.000} ms/เฟรม (ต้อง 0.5)");
+                if (Math.Abs(r.AvgFrameMs - 10) > 0.01 || Math.Abs(r.ScriptMsPerFrame - 2.5) > 0.01) fails.Add($"Profiler: frame {r.AvgFrameMs:0.00} script {r.ScriptMsPerFrame:0.00}");
+                // .cpuprofile: node 2 (@mapres) ได้ 2 sample, node 3 (ไม่มี url — ใช้ของ parent = mapres) 1 sample
+                var cp = new JObj
+                {
+                    ["nodes"] = new List<object>
+                    {
+                        new JObj { ["id"] = 1L, ["callFrame"] = new JObj { ["functionName"] = "(root)", ["url"] = "" }, ["children"] = new List<object> { 2L } },
+                        new JObj { ["id"] = 2L, ["callFrame"] = new JObj { ["functionName"] = "tick", ["url"] = "@mapres/c.lua" }, ["children"] = new List<object> { 3L } },
+                        new JObj { ["id"] = 3L, ["callFrame"] = new JObj { ["functionName"] = "draw", ["url"] = "" } },
+                    },
+                    ["samples"] = new List<object> { 2L, 3L, 2L, 1L },
+                    ["timeDeltas"] = new List<object> { 0L, 1000L, 1000L, 1000L }
+                };
+                var r2 = ScriptProfiler.AnalyzeJson(cp, 1);
+                var map = r2.Resources.FirstOrDefault(x => x.Name == "mapres");
+                if (map == null || Math.Abs(map.TotalMs - 3.0) > 0.01) fails.Add($"Profiler cpuprofile: mapres {map?.TotalMs:0.00} ms (ต้อง 3.0)");
+            }
+            catch (Exception e) { fails.Add("Profiler: " + e.Message); }
             return fails;
         }
 

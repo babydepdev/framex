@@ -13,12 +13,18 @@ namespace FrameX.Tweaks
     /// </summary>
     public sealed class FrameMeter : IDisposable
     {
-        public sealed class Result { public long Frames; public double AvgFps, Low1Fps; }
+        public sealed class Result { public long Frames, Hitches; public double AvgFps, Low1Fps, Seconds; }
 
         private const int Buckets = 2000;   // 0-200 ms
         private readonly long[] _hist = new long[Buckets + 1];
         private double _sumMs; private long _count;
         private readonly Queue<(long at, double ms)> _recent = new Queue<(long, double)>();
+        private double _recentSum;
+        // เฟรมกระตุก (hitch): ช้ากว่า 25 ms และช้ากว่าค่าเฉลี่ย 1 วินาทีล่าสุด 2.5 เท่า — เก็บเวลาไว้จับคู่กับสิ่งที่เกิดในเครื่องตอนนั้น
+        public const double HitchMinMs = 25, HitchFactor = 2.5;
+        private const int MaxHitches = 20000;
+        private readonly List<DateTime> _hitches = new List<DateTime>();
+        private long _hitchCount;
         private readonly Stopwatch _clock = Stopwatch.StartNew();
         private readonly object _lock = new object();
         private Process _pm;
@@ -65,11 +71,32 @@ namespace FrameX.Tweaks
             {
                 _hist[Math.Min(Buckets, (int)(ms * 10))]++;
                 _sumMs += ms; _count++;
-                long now = _clock.ElapsedMilliseconds;
-                _recent.Enqueue((now, ms));
-                while (_recent.Count > 0 && now - _recent.Peek().at > 1000) _recent.Dequeue();
+                long now = Now();
+                Trim(now);
+                // ต้องมีเฟรมก่อนหน้าพอให้รู้ค่าปกติ (ช่วงโหลด/alt-tab ไม่นับ)
+                if (_recent.Count >= 10 && ms >= HitchMinMs && ms >= HitchFactor * (_recentSum / _recent.Count))
+                {
+                    _hitchCount++;
+                    if (_hitches.Count < MaxHitches) _hitches.Add(_wallAt.AddMilliseconds(now));
+                }
+                _recent.Enqueue((now, ms)); _recentSum += ms;
             }
         }
+
+        private void Trim(long now)
+        {
+            while (_recent.Count > 0 && now - _recent.Peek().at > 1000) _recentSum -= _recent.Dequeue().ms;
+            if (_recent.Count == 0) _recentSum = 0;
+        }
+
+        // เวลาจริงของเฟรม: ป้อนจาก selftest ได้ (ไม่งั้นใช้นาฬิกาเครื่อง)
+        private readonly DateTime _wallAt = DateTime.Now;
+        internal long? FakeNow;
+        private long Now() => FakeNow ?? _clock.ElapsedMilliseconds;
+
+        /// <summary>เวลาที่เกิดเฟรมกระตุก (เก็บสูงสุด 20000 ครั้ง)</summary>
+        public List<DateTime> Hitches() { lock (_lock) return _hitches.ToList(); }
+        public long HitchCount { get { lock (_lock) return _hitchCount; } }
 
         /// <summary>FPS ช่วง 1 วินาทีล่าสุด (-1 = ยังไม่มีข้อมูล)</summary>
         public double CurrentFps
@@ -78,8 +105,7 @@ namespace FrameX.Tweaks
             {
                 lock (_lock)
                 {
-                    long now = _clock.ElapsedMilliseconds;
-                    while (_recent.Count > 0 && now - _recent.Peek().at > 1000) _recent.Dequeue();
+                    Trim(Now());
                     if (_recent.Count < 2) return -1;
                     double sum = _recent.Sum(x => x.ms);
                     return sum <= 0 ? -1 : _recent.Count * 1000.0 / sum;
@@ -99,7 +125,7 @@ namespace FrameX.Tweaks
                     long take = Math.Min(_hist[b], need - got);
                     slowSum += take * (b + 0.5) / 10.0; got += take;
                 }
-                return new Result { Frames = _count, AvgFps = 1000.0 * _count / _sumMs, Low1Fps = got == 0 ? 0 : 1000.0 / (slowSum / got) };
+                return new Result { Frames = _count, Hitches = _hitchCount, Seconds = _sumMs / 1000, AvgFps = 1000.0 * _count / _sumMs, Low1Fps = got == 0 ? 0 : 1000.0 / (slowSum / got) };
             }
         }
 

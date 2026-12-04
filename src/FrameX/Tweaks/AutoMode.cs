@@ -170,8 +170,10 @@ namespace FrameX.Tweaks
                                     recordStorageAt = DateTime.Now.AddMinutes(2);
                                     ap = AutoPlay.Load();
                                     try { AutoPlay.GameStarted(ap); } catch (Exception e) { Fmo.Log("ตอนเล่น: " + e.Message, LogLevel.WARN); }
-                                    if ((playStats || ap.Summary) && play == null) { try { play = new Sampler(procs[0].Id); play.Start(); playStart = DateTime.Now; } catch { play = null; } }
-                                    if (ap.Summary && meter == null) { try { meter = new FrameMeter("5MOWatch"); if (!meter.Start(procs[0].Id)) { meter.Dispose(); meter = null; } } catch { meter = null; } }
+                                    // TrackOthers: จดภาระของโปรแกรมอื่นทุกวินาที ไว้หาว่าอะไรทำให้กระตุก (Stutter)
+                                    if ((playStats || ap.Summary) && play == null) { try { play = new Sampler(procs[0].Id) { TrackOthers = playStats }; play.Start(); playStart = DateTime.Now; } catch { play = null; } }
+                                    // วัด FPS ระหว่างเล่นเสมอเมื่อเก็บสรุปการเล่น (ประวัติ FPS) — ใช้ PresentMon (ETW, ไม่ inject เข้าเกม)
+                                    if ((playStats || ap.Summary) && meter == null) { try { meter = new FrameMeter("5MOWatch"); if (!meter.Start(procs[0].Id)) { meter.Dispose(); meter = null; } } catch { meter = null; } }
                                     if (timerMs > 0 && useTimer) Booster.SetTimer(timerMs, false);
                                     if (p.Bool("KillBackground")) Booster.KillBackground(p.List("KillProcesses"));
                                     if (p.Bool("PurgeOnStart")) Booster.PurgeMemory(4);
@@ -219,15 +221,19 @@ namespace FrameX.Tweaks
                                 if (timerMs > 0 && useTimer) Booster.SetTimer(timerMs, true);
                                 try { AutoPlay.GameEnded(); } catch (Exception e) { Fmo.Log("คืนค่าหลังเล่น: " + e.Message, LogLevel.WARN); }
                                 FrameMeter.Result fps = null;
-                                if (meter != null) { try { fps = meter.Summary(); } catch { } meter.Dispose(); meter = null; }
+                                List<DateTime> hitches = null;
+                                if (meter != null) { try { fps = meter.Summary(); hitches = meter.Hitches(); } catch { } meter.Dispose(); meter = null; }
                                 if (play != null)
                                 {
                                     var end = DateTime.Now;
                                     try
                                     {
-                                        var sum = play.Stop(); play.Dispose();
-                                        if (playStats) PlayStats.Save(sum, playStart, end);
-                                        if (ap.Summary) AutoPlay.NotifySummary(sum, fps, playStart, end);
+                                        var sum = play.Stop();
+                                        Stutter.Report st = null;
+                                        if (fps != null && hitches != null) { try { st = Stutter.Analyze(play.Snapshot(), hitches, fps.Hitches, (end - playStart).TotalMinutes); } catch { } }
+                                        play.Dispose();
+                                        if (playStats) PlayStats.Save(sum, playStart, end, fps, st);
+                                        if (ap.Summary) AutoPlay.NotifySummary(sum, fps, playStart, end, st);
                                     }
                                     catch (Exception e) { Fmo.Log("บันทึกการเล่นไม่ได้: " + e.Message, LogLevel.WARN); }
                                     play = null;

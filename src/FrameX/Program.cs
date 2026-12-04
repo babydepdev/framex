@@ -64,9 +64,9 @@ namespace FrameX
             public string this[string k] => Opt.TryGetValue(k, out var v) ? v : null;
         }
 
-        private static readonly string[] WithValue = { "preset", "config", "restore", "seconds", "label", "graphics", "reverttweak", "exportconfig", "fivempath", "runs", "abtest", "rounds", "nettest", "days", "plugins", "channel", "play", "importcode", "goal", "use", "import", "importfivem", "only" };
+        private static readonly string[] WithValue = { "preset", "config", "restore", "seconds", "label", "graphics", "reverttweak", "exportconfig", "fivempath", "runs", "abtest", "rounds", "nettest", "days", "plugins", "channel", "play", "importcode", "goal", "use", "import", "importfivem", "only", "profiler", "frames", "mods" };
         private static readonly string[] Modes = { "apply", "restore", "list", "status", "cleancache", "boost", "watch", "diagnose", "benchmark", "report", "graphics", "reverttweak", "exportconfig", "uninstall", "install", "selftest", "abtest", "monitor", "crashes", "nettest", "drift", "servers", "cleanbuilds", "cleannui", "plugins", "channel", "health", "adminreport", "plays",
-                                                   "dnstest", "bundle", "play", "checkupdate", "update", "compatcheck", "sharecode", "importcode", "gfxadvice", "powerplan", "conflicts", "exportfivem", "importfivem", "cleanjunk" };
+                                                   "dnstest", "bundle", "play", "checkupdate", "update", "compatcheck", "sharecode", "importcode", "gfxadvice", "powerplan", "conflicts", "exportfivem", "importfivem", "cleanjunk", "fps", "profiler", "mods" };
 
         private static Args Parse(string[] argv)
         {
@@ -108,10 +108,13 @@ namespace FrameX
   -Health                      สุขภาพเครื่อง: รวมผลทุกตัวตรวจ เรียงตามความด่วน (exit 3 = มีเรื่องด่วน)
   -AdminReport [-Days 30]      ข้อความรายงานสำหรับแอดมินเซิร์ฟ (วางใน Discord)
   -Plays                       ปัญหาที่เกิดซ้ำจากการเล่นจริง (Auto mode เก็บให้)
+  -Fps                         ประวัติ FPS จากการเล่นจริง (แยกเซิร์ฟ / ก่อน-หลังเปลี่ยน driver / tweak) + สาเหตุที่เกมสะดุด
+  -Profiler <file.json> [-Frames 500]   อ่านไฟล์จาก 'profiler saveJSON' (F8 ในเกม) ว่า resource ไหนของเซิร์ฟกิน FPS
   -Servers [-Days 30]          วิเคราะห์เซิร์ฟจาก log FiveM: เวลาเข้า, script error, ค้าง, โหลด asset, ดาวน์โหลดล้มเหลว
   -CleanBuilds [-DryRun]       ลบไฟล์เกมของ build/client เก่าใน game-storage ที่ไม่ได้ใช้
   -CleanNui [-Days 30] [-DryRun]   ลบ NUI storage ของเซิร์ฟที่ไม่ได้เข้าเกิน N วัน
   -Plugins on|off              เปิด/ปิด ReShade/ENB ในโฟลเดอร์ plugins (ย้ายไฟล์ ไม่ลบ)
+  -Mods on|off                 เปิด/ปิด mods ฝั่ง client ใน FiveM.app\mods (ย้ายไฟล์ ไม่ลบ)
   -Channel production|beta|canary   ช่องอัปเดตของ FiveM
   -Report                      สร้างรายงาน HTML
   -Graphics Auto|FPS|Competitive|Balanced ปรับกราฟิกในเกม (Auto = ตาม VRAM)
@@ -165,7 +168,7 @@ namespace FrameX
             { Out("-Graphics ต้องเป็น Auto / FPS / Competitive / Balanced", ConsoleColor.Red); return Finish(2); }
 
             // resolve path แบบ relative ก่อน elevate (process ที่ elevate เริ่มใน System32)
-            foreach (var k in new[] { "config", "exportconfig", "fivempath" }) if (a.Has(k)) a.Opt[k] = Path.GetFullPath(a[k]);
+            foreach (var k in new[] { "config", "exportconfig", "fivempath", "profiler" }) if (a.Has(k)) a.Opt[k] = Path.GetFullPath(a[k]);
             if (a.Has("restore") && !a["restore"].Equals("latest", StringComparison.OrdinalIgnoreCase)) a.Opt["restore"] = Path.GetFullPath(a["restore"]);
 
             bool readOnly = a.Has("list") || a.Has("selftest") || a.Has("sharecode") || (a.Has("exportconfig") && !a.Has("apply"));
@@ -364,6 +367,14 @@ namespace FrameX
             if (a.Has("crashes")) { Print(Doctor.Crashes(IntOpt("days", 30, 1, 365))); return 0; }
             if (a.Has("servers")) { Print(FiveMInsight.ServerFindings(IntOpt("days", 30, 1, 365))); return 0; }
             if (a.Has("plays")) { Print(PlayStats.Recurring()); return 0; }
+            if (a.Has("fps")) { Print(FpsHistory.Findings(FpsHistory.Points())); Out(""); Print(Stutter.Findings()); return 0; }
+            if (a.Has("profiler"))
+            {
+                var rep = ScriptProfiler.Analyze(a["profiler"], IntOpt("frames", 500, 1, 100000));
+                Print(ScriptProfiler.Findings(rep));
+                if (rep.Resources.Count > 0) { Out(""); Out(ScriptProfiler.AdminText(rep)); }
+                return 0;
+            }
             if (a.Has("adminreport")) { Out(FiveMInsight.AdminText(IntOpt("days", 30, 1, 365)) ?? "ไม่พบประวัติการเข้าเซิร์ฟใน log"); return 0; }
             if (a.Has("health"))
             {
@@ -389,6 +400,13 @@ namespace FrameX
                 string v = a["plugins"].ToLowerInvariant();
                 if (v != "on" && v != "off") { Out("-Plugins ต้องเป็น on หรือ off", ConsoleColor.Red); return 2; }
                 FiveMInsight.SetPlugins(v == "on");
+                return 0;
+            }
+            if (a.Has("mods"))
+            {
+                string v = a["mods"].ToLowerInvariant();
+                if (v != "on" && v != "off") { Out("-Mods ต้องเป็น on หรือ off", ConsoleColor.Red); return 2; }
+                FiveMInsight.SetMods(v == "on");
                 return 0;
             }
             if (a.Has("channel"))

@@ -1056,6 +1056,99 @@ namespace FrameX.Ui
 
         private void RunSingleTool(string id, JObj over, string msg) => RunBusy(msg, () => Engine.RunSingle(id, over, false));
 
+        // ================================================================ FPS: ประวัติ / กระตุก / profiler / จำกัด FPS / mods
+        private void ShowFpsHistory()
+        {
+            List<FpsHistory.Point> pts = null; List<Finding> f = null, st = null;
+            RunBusy("กำลังอ่านประวัติ FPS...", () => { pts = FpsHistory.Points(); f = FpsHistory.Findings(pts); st = pts.Count > 0 ? Stutter.Findings() : null; },
+                () => Dispatcher.BeginInvoke(new Action(() => new FpsHistoryWindow(this, pts, f, st).Show()), DispatcherPriority.Background), showLog: false);
+        }
+
+        private void ShowStutter()
+        {
+            List<Finding> f = null;
+            RunBusy("กำลังวิเคราะห์การกระตุก...", () => f = Stutter.Findings(), () => ShowFindings("ทำไมเกมสะดุด", f,
+                "Auto mode จับเวลาที่เฟรมกระตุก (PresentMon) แล้วดูว่าในวินาทีนั้นมีโปรแกรมไหนแย่ง CPU / การ์ดจอ / ดิสก์ หรือ driver / VRAM / ความร้อนมีปัญหา — ผู้ต้องสงสัย = สิ่งที่เกิดตอนกระตุกบ่อยกว่าตอนปกติชัดเจน"), showLog: false);
+        }
+
+        private void ProfilerTool()
+        {
+            var cands = ScriptProfiler.Candidates();
+            try { Clipboard.SetText(ScriptProfiler.RecordCmd); } catch { }
+            string steps = "วิธีบันทึก (ในเกม):\n" +
+                           "1) เข้าเซิร์ฟ ไปยืนจุดที่ FPS ต่ำ\n" +
+                           "2) กด F8 แล้ววางคำสั่ง (คัดลอกไว้ให้แล้ว — Ctrl+V):  " + ScriptProfiler.RecordCmd + "\n" +
+                           "3) รอจนบันทึกเสร็จ (พิมพ์ profiler status เพื่อดูความคืบหน้า)\n" +
+                           "4) พิมพ์:  " + ScriptProfiler.SaveCmd + "\n" +
+                           "5) กลับมาที่นี่แล้วเลือกไฟล์ framex.json" +
+                           (cands.Count > 0 ? $"\n\nพบไฟล์ล่าสุด: {cands[0].Name} ({cands[0].LastWriteTime:HH:mm}) ใน {cands[0].DirectoryName}" : "") +
+                           "\n\nเลือกไฟล์ตอนนี้ไหม?";
+            if (!Confirm(steps)) return;
+            var d = new Microsoft.Win32.OpenFileDialog { Filter = "FiveM profiler (*.json)|*.json|ทุกไฟล์|*.*", Title = "เลือกไฟล์จาก profiler saveJSON" };
+            if (cands.Count > 0) { d.InitialDirectory = cands[0].DirectoryName; d.FileName = cands[0].Name; }
+            else if (Directory.Exists(FiveM.Paths().App)) d.InitialDirectory = FiveM.Paths().App;
+            if (d.ShowDialog(this) != true) return;
+            string file = d.FileName;
+            ScriptProfiler.Report rep = null;
+            RunBusy("กำลังอ่านไฟล์ profiler...", () => rep = ScriptProfiler.Analyze(file), () =>
+            {
+                if (rep == null) return;
+                var f = ScriptProfiler.Findings(rep);
+                Fmo.Log($"profiler: สคริปต์รวม {rep.ScriptMsPerFrame:0.00} ms/เฟรม · หนักสุด {(rep.Resources.Count > 0 ? rep.Resources[0].Name + $" {rep.Resources[0].MsPerFrame:0.00} ms/เฟรม" : "-")}", LogLevel.OK);
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    var w = new FindingsWindow(this, "สคริปต์ไหนกิน FPS", f,
+                        "จาก FiveM profiler — ms/เฟรม = เวลาที่ resource ใช้ต่อ 1 เฟรม (60 FPS มีเวลาเฟรมละ 16.7 ms) · เกณฑ์ 'ควรดู' ≥ 0.5 ms และ 'ควรแก้' ≥ 2 ms เป็นเกณฑ์ของ FrameX",
+                        rep.Resources.Count > 0 ? "คัดลอกส่งแอดมิน" : null, "ปิด");
+                    if (w.ShowDialog() != true) return;
+                    try { Clipboard.SetText(ScriptProfiler.AdminText(rep)); Fmo.Log("คัดลอกรายงาน profiler แล้ว — วางใน Discord ได้เลย", LogLevel.OK); }
+                    catch (Exception ex) { Fmo.Log("คัดลอกไม่ได้: " + ex.Message, LogLevel.WARN); }
+                }), DispatcherPriority.Background);
+            }, showLog: false);
+        }
+
+        private void FpsCapTool()
+        {
+            (int cap, string why) sug = (0, "");
+            RunBusy("กำลังคำนวณค่าที่แนะนำ...", () => sug = FpsCap.Suggest(),
+                () => Dispatcher.BeginInvoke(new Action(() => Guard(() => FpsCapAsk(sug.cap, sug.why))), DispatcherPriority.Background), showLog: false);
+        }
+
+        private void FpsCapAsk(int cap, string why)
+        {
+            if (!(Fmo.Win.Gpu ?? "").ToUpperInvariant().Contains("NVIDIA"))
+            {
+                ThaiBox.Show(this, $"แนะนำจำกัด FPS ที่ {(cap > 0 ? cap.ToString(CultureInfo.InvariantCulture) : "?")}\n{why}\n\nการ์ดจอนี้ FrameX ตั้งให้เองไม่ได้ — ตั้งเองตามนี้:\n{FpsCap.ManualSteps(cap)}", Fmo.Brand, MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            string v = InputWindow.Ask(this, "จำกัด FPS ให้นิ่ง", why + "\n\nใส่ FPS ที่ต้องการ (0 = ไม่จำกัด) — ตั้งเป็น Max Frame Rate ในโปรไฟล์ NVIDIA ของ FiveM (ผ่าน NVIDIA Profile Inspector) มีผลเมื่อเปิด FiveM ครั้งถัดไป",
+                cap > 0 ? cap.ToString(CultureInfo.InvariantCulture) : "");
+            if (v == null) return;
+            if (!int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out int fps) || fps < 0 || fps > Nvidia.FrlMax) { Fmo.Log($"ค่า FPS ต้องเป็นตัวเลข 0-{Nvidia.FrlMax}", LogLevel.WARN); return; }
+            if (fps > 0 && fps < 30 && !Confirm($"จำกัดที่ {fps} FPS ต่ำมาก — แน่ใจไหม?")) return;
+            var row = _rows.First(r => r.T.Id == "gpu.nvidia");
+            var p = row.P.Clone(); p["MaxFps"] = (long)fps;
+            if (!Confirm($"ตั้ง Max Frame Rate = {(fps == 0 ? "ไม่จำกัด" : fps + " FPS")} ในโปรไฟล์ NVIDIA ของ FiveM?\n\nจะอัปเดตโปรไฟล์ '{p.Str("ProfileName")}' พร้อมค่าอื่นของ gpu.nvidia ตามที่ตั้งไว้ในโปรแกรม (Prefer max performance / Low latency / Texture filter)\nย้อนกลับ: ตั้งใหม่เป็น 0 หรือลบโปรไฟล์ใน NVIDIA Profile Inspector")) return;
+            row.P["MaxFps"] = (long)fps;
+            MarkCustom();
+            if (_sel == row) ShowDetail(row);
+            string res = null;
+            RunBusy("กำลังตั้ง Max Frame Rate...", () => { Tools.EnsureNpi(Confirm); res = Engine.RunSingle("gpu.nvidia", p, false); }, () =>
+            {
+                if (res == "OK") Fmo.Log(fps == 0 ? "ยกเลิกการจำกัด FPS แล้ว" : $"จำกัด FPS ที่ {fps} แล้ว — เปิด FiveM ใหม่เพื่อให้มีผล", LogLevel.OK);
+                SaveLast();
+            });
+        }
+
+        private void ModsOff()
+        {
+            var mods = FiveMInsight.ModsState();
+            if (mods.Active == 0) { Fmo.Log("ไม่มี mods ในโฟลเดอร์ FiveM.app\\mods", LogLevel.WARN); return; }
+            string list = string.Join("\n", mods.Files.Take(8).Select(x => $"• {x.name} ({x.bytes / 1048576.0:0} MB)")) + (mods.Files.Count > 8 ? $"\n… และอีก {mods.Files.Count - 8} รายการ" : "");
+            if (!Confirm($"ย้าย mods ฝั่ง client {mods.Active} รายการ ({mods.ActiveBytes / 1073741824.0:0.0} GB) ไปพักไว้?\n\n{list}\n\nไม่ลบ — เปิดคืนได้จากเมนูเดิม · ต้องปิด FiveM ก่อน")) return;
+            RunBusy("กำลังปิด mods...", () => FiveMInsight.SetMods(false));
+        }
+
         /// <summary>เมนูกระจกมืด (ContextMenu อยู่นอก visual tree ของหน้าต่าง ต้องใส่ธีมเอง)</summary>
         private ContextMenu NewMenu()
         {
@@ -1091,9 +1184,14 @@ namespace FrameX.Ui
                 List<Finding> f = null;
                 RunBusy("กำลังตรวจโปรแกรมที่เปิดอยู่...", () => f = Conflicts.Scan(), () => ShowFindings("โปรแกรมที่ชนกับ FiveM", f, "ตรวจจากโปรแกรมที่เปิดอยู่ตอนนี้ — เปิดโปรแกรมที่ใช้ตอนเล่นตามปกติก่อนตรวจ"), showLog: false);
             }));
-            m.Items.Add(MI("สรุปการเล่นจริงล่าสุด (เก็บโดย Auto mode)", () => { List<Finding> f = null; RunBusy("กำลังอ่านสรุปการเล่น...", () => f = PlayStats.Recurring(), () => ShowFindings("สรุปการเล่นจริง", f, "Auto mode เก็บ VRAM / ความร้อน / NUI / DPC ทุกครั้งที่เล่นเกิน 3 นาที แล้วหาปัญหาที่เกิดซ้ำ")); }));
+            m.Items.Add(MI("สรุปการเล่นจริงล่าสุด (เก็บโดย Auto mode)", () => { List<Finding> f = null; RunBusy("กำลังอ่านสรุปการเล่น...", () => f = PlayStats.Recurring(), () => ShowFindings("สรุปการเล่นจริง", f, "Auto mode เก็บ FPS / VRAM / ความร้อน / NUI / DPC ทุกครั้งที่เล่นเกิน 3 นาที แล้วหาปัญหาที่เกิดซ้ำ")); }));
             m.Items.Add(MI("จัดการ Startup apps", () => new StartupWindow(this).ShowDialog()));
             m.Items.Add(new Separator()); m.Items.Add(Head("วัดผล / ทดสอบ"));
+            var fpsHist = MI("★ ประวัติ FPS จากการเล่นจริง — แยกเซิร์ฟ / หลังอัปเดต driver / หลังปรับ tweak", ShowFpsHistory);
+            fpsHist.FontWeight = FontWeights.SemiBold;
+            m.Items.Add(fpsHist);
+            m.Items.Add(MI("ทำไมเกมสะดุด — โปรแกรม/driver ที่แย่งเครื่องตอนกระตุก (จากการเล่นจริง)", ShowStutter));
+            m.Items.Add(MI("จำกัด FPS ให้นิ่ง — แนะนำค่าตามจอ + FPS ที่เครื่องทำได้จริง...", FpsCapTool));
             m.Items.Add(MI("วัด FPS ก่อนปรับ (3 รอบ × 40 วินาที)", () => Bench("before", 3, 40)));
             m.Items.Add(MI("วัด FPS หลังปรับ (3 รอบ × 40 วินาที)", () => Bench("after", 3, 40)));
             m.Items.Add(MI("วัด FPS กำหนดชื่อเอง...", () =>
@@ -1110,6 +1208,7 @@ namespace FrameX.Ui
             var srv = MI("★ เซิร์ฟของฉัน — ตั้งกราฟิกตามเซิร์ฟแล้วเข้าเลย", () => new ServerWindow(this, PlayServer).Show());
             srv.FontWeight = FontWeights.SemiBold;
             m.Items.Add(srv);
+            m.Items.Add(MI("สคริปต์ไหนของเซิร์ฟกิน FPS — อ่านผล FiveM profiler (F8)...", ProfilerTool));
             m.Items.Add(new Separator()); m.Items.Add(Head("พลังงาน"));
             string curPlan = null;
             try { curPlan = PowerPlans.List().FirstOrDefault(x => x.Active)?.Name; } catch { }
@@ -1158,6 +1257,10 @@ namespace FrameX.Ui
             var (plugOn, plugOff) = FiveMInsight.PluginsState();
             if (plugOn > 0) m.Items.Add(MI($"ปิด ReShade/ENB (plugins {plugOn} รายการ — ย้ายออก ไม่ลบ)", () => { if (Confirm("ย้ายไฟล์ใน FiveM.app\\plugins ไปพักไว้ (เปิดคืนได้จากเมนูเดิม)?\nต้องปิด FiveM ก่อน")) RunBusy("กำลังปิด plugins...", () => FiveMInsight.SetPlugins(false)); }));
             if (plugOff > 0) m.Items.Add(MI($"เปิด ReShade/ENB คืน ({plugOff} รายการ)", () => RunBusy("กำลังเปิด plugins...", () => FiveMInsight.SetPlugins(true))));
+            FiveMInsight.ModsInfo mods = null;
+            try { mods = FiveMInsight.ModsState(); } catch { }
+            if (mods != null && mods.Active > 0) m.Items.Add(MI($"ปิด mods ฝั่ง client ({mods.Active} รายการ {mods.ActiveBytes / 1073741824.0:0.0} GB — ย้ายออก ไม่ลบ)", ModsOff));
+            if (mods != null && mods.Disabled > 0) m.Items.Add(MI($"เปิด mods คืน ({mods.Disabled} รายการ)", () => RunBusy("กำลังเปิด mods...", () => FiveMInsight.SetMods(true))));
             string curCh = FiveMInsight.Channel() as string ?? "";
             var chMenu = m;
             m.Items.Add(new Separator()); m.Items.Add(Head("FiveM Update channel"));
@@ -1338,6 +1441,7 @@ namespace FrameX.Ui
                 {
                     case "drift": CheckDrift(quietIfNone: false); break;
                     case "cleanbuilds": CleanBuilds(); break;
+                    case "mods-off": ModsOff(); break;
                     case "cleannui": CleanNuiOld(); break;
                     case "cleancache": if (Confirm("ล้าง Cache FiveM? (ต้องปิดเกมก่อน — เข้าเซิร์ฟครั้งถัดไปจะโหลดนานขึ้น)")) RunSingleTool("fivem.cache", _rows.First(r => r.T.Id == "fivem.cache").P.Clone(), "กำลังล้าง cache..."); break;
                     case "admin": CopyAdmin(); break;

@@ -1088,9 +1088,10 @@ namespace FrameX.Tweaks
                 Desc = "สร้างไฟล์ .nip แล้ว import ด้วย NVIDIA Profile Inspector (ต้องดาวน์โหลดก่อนที่เมนู เครื่องมือ)\n" +
                        "- PreferMaxPerformance: PREFERRED_PSTATE (0x1057EB71) = 1 Prefer maximum performance\n" +
                        "- LowLatency: PRERENDERLIMIT (0x007BA09E) = 1\n" +
+                       "- MaxFps: Max Frame Rate (FRL_FPS 0x10835002) จำกัด FPS ให้เฟรมนิ่ง — '' = ไม่แตะ, 0 = ไม่จำกัด, ตัวเลข = FPS (เมนู เครื่องมือ > จำกัด FPS ให้นิ่ง แนะนำค่าให้)\n" +
                        "- TextureFilterQuality: QUALITY_ENHANCEMENTS (0x00CE2691) 20=High performance 10=Performance 0=Quality -10=High quality ('' = ไม่แตะ)\n" +
                        "ผูกกับ FiveM.exe และ GTAProcess ทุก build — ย้อนกลับ: ลบโปรไฟล์ใน NPI (โปรแกรมย้อนให้ไม่ได้)",
-                Params = new JObj { ["PreferMaxPerformance"] = true, ["LowLatency"] = true, ["TextureFilterQuality"] = 10L, ["ProfileName"] = "FiveM (5M Optimizer)" },
+                Params = new JObj { ["PreferMaxPerformance"] = true, ["LowLatency"] = true, ["TextureFilterQuality"] = 10L, ["MaxFps"] = "", ["ProfileName"] = "FiveM (5M Optimizer)" },
                 Apply = p =>
                 {
                     if (!Fmo.Win.Gpu.ToUpperInvariant().Contains("NVIDIA")) throw new SkipException("ไม่พบการ์ด NVIDIA");
@@ -1103,6 +1104,13 @@ namespace FrameX.Tweaks
                     if (p.Bool("PreferMaxPerformance")) set.Add(new KeyValuePair<uint, long>(Nvidia.PREFERRED_PSTATE, 1));
                     if (p.Bool("LowLatency")) set.Add(new KeyValuePair<uint, long>(Nvidia.PRERENDERLIMIT, 1));
                     if (p.Has("TextureFilterQuality")) set.Add(new KeyValuePair<uint, long>(Nvidia.QUALITY_ENHANCEMENTS, p.Long("TextureFilterQuality")));
+                    if (p.Has("MaxFps"))
+                    {
+                        long fps = p.Long("MaxFps");
+                        if (fps < 0 || fps > Nvidia.FrlMax) throw new FmoException($"MaxFps ต้องอยู่ระหว่าง 0 (ไม่จำกัด) ถึง {Nvidia.FrlMax}");
+                        set.Add(new KeyValuePair<uint, long>(Nvidia.FRL_FPS, fps));
+                    }
+                    if (set.Count == 0) throw new SkipException("ไม่ได้เลือกค่าใดให้ตั้ง");
                     if (Fmo.DryRun) { Fmo.Log($"  [จำลอง] import โปรไฟล์ NVIDIA ({set.Count} ค่า) ให้ {string.Join(", ", exes)}", LogLevel.DRY); return; }
                     string nip = Path.Combine(Fmo.Root, "tools", "fivem_5m.nip");
                     Directory.CreateDirectory(Path.GetDirectoryName(nip));
@@ -1116,6 +1124,7 @@ namespace FrameX.Tweaks
                     if (!r.Ok) throw new FmoException("NVIDIA Profile Inspector import ล้มเหลว (exit " + r.ExitCode + ")");
                     if (Regex.IsMatch(r.Output ?? "", @"error|exception|failed", RegexOptions.IgnoreCase)) throw new FmoException("NVIDIA Profile Inspector แจ้ง error: " + r.Output.Trim());
                     Fmo.Log($"  import เสร็จ (ยืนยันผลไม่ได้ 100% — NPI ไม่รายงานผล) เปิด NPI ตรวจโปรไฟล์ '{p.Str("ProfileName")}' ได้", LogLevel.OK);
+                    if (p.Has("MaxFps")) Fmo.Log(p.Long("MaxFps") == 0 ? "  Max Frame Rate: ไม่จำกัด" : $"  Max Frame Rate: {p.Long("MaxFps")} FPS (มีผลเมื่อเปิด FiveM ครั้งถัดไป)", LogLevel.OK);
                 }
             });
 

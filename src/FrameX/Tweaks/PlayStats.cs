@@ -43,8 +43,8 @@ namespace FrameX.Tweaks
             return f;
         }
 
-        /// <summary>บันทึกเมื่อเกมปิด (เรียกจาก Auto mode)</summary>
-        public static void Save(MonSummary m, DateTime start, DateTime end)
+        /// <summary>บันทึกเมื่อเกมปิด (เรียกจาก Auto mode) — fps/stutter มีเมื่อมี PresentMon</summary>
+        public static void Save(MonSummary m, DateTime start, DateTime end, FrameMeter.Result fps = null, Stutter.Report stutter = null)
         {
             double minutes = (end - start).TotalMinutes;
             if (m == null || m.Samples < 30 || minutes < MinMinutes) return;
@@ -62,9 +62,16 @@ namespace FrameX.Tweaks
                 ["Time"] = start.ToString("s", Fmo.IC), ["Minutes"] = Math.Round(minutes, 1), ["Server"] = key, ["Label"] = label,
                 ["Flags"] = flags.Cast<object>().ToList(), ["Monitor"] = m.ToJObj()
             };
+            // ประวัติ FPS: เทียบแยกเซิร์ฟ / ก่อน-หลังเปลี่ยน driver / ก่อน-หลังเปลี่ยนชุด tweak (FpsHistory)
+            if (fps != null && fps.Frames > 100 && fps.AvgFps > 0)
+                rec["Fps"] = new JObj { ["Avg"] = Math.Round(fps.AvgFps, 1), ["Low1"] = Math.Round(fps.Low1Fps, 1), ["Frames"] = fps.Frames, ["Hitches"] = fps.Hitches };
+            if (stutter != null && fps != null && fps.Frames > 100) rec["Stutter"] = stutter.ToJObj();
+            try { rec["Driver"] = AutoPlay.CurrentDrivers(); } catch { }
+            try { rec["Tweaks"] = Drift.Load().Keys.OrderBy(x => x, StringComparer.Ordinal).Cast<object>().ToList(); } catch { }
             var hist = History(); hist.Add(rec);
             try { Directory.CreateDirectory(Tools.BenchDir); Json.WriteFile(PlaysFile, hist.Skip(Math.Max(0, hist.Count - 200)).ToList()); } catch { }
-            Fmo.Log($"บันทึกการเล่น {minutes:0} นาที{(label != "" ? " (" + label + ")" : "")}: {(flags.Count == 0 ? "ไม่พบปัญหา" : "พบ " + string.Join(", ", flags))}", flags.Count == 0 ? LogLevel.OK : LogLevel.WARN);
+            string fpsText = rec["Fps"] is JObj fj ? $" · FPS {fj["Avg"]} / 1% low {fj["Low1"]}" : "";
+            Fmo.Log($"บันทึกการเล่น {minutes:0} นาที{(label != "" ? " (" + label + ")" : "")}{fpsText}: {(flags.Count == 0 ? "ไม่พบปัญหา" : "พบ " + string.Join(", ", flags))}" + (stutter != null && stutter.Count > 0 ? " · " + Stutter.Short(stutter) : ""), flags.Count == 0 ? LogLevel.OK : LogLevel.WARN);
             NotifyRecurring();
         }
 
