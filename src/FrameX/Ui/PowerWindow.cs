@@ -12,10 +12,10 @@ namespace FrameX.Ui
     public sealed class PowerWindow : Window
     {
         private readonly StackPanel _sp = new StackPanel { Margin = new Thickness(0, 0, 6, 0) };
-        private readonly Action<string, Action> _run;      // (ข้อความ, งาน) -> รันแบบ busy ในหน้าหลักแล้ว refresh
+        private readonly Func<string, Action, Action, bool> _run;   // (ข้อความ, งาน, เสร็จแล้ว) -> รันในหน้าหลัก (false = มีงานอื่นทำอยู่)
         private readonly string _recId, _recWhy;
 
-        public PowerWindow(Window owner, Hardware hw, Action<string, Action> run)
+        public PowerWindow(Window owner, Hardware hw, Func<string, Action, Action, bool> run)
         {
             _run = run;
             (_recId, _recWhy) = PowerPlans.Recommend(hw);
@@ -23,6 +23,10 @@ namespace FrameX.Ui
             var dp = new DockPanel { Margin = new Thickness(22, 4, 22, 20) };
             var head = Dlg.Header("เลือก Power plan", "แนะนำสำหรับเครื่องนี้: " + _recWhy + "\nทุกการเปลี่ยนถูก backup — ย้อนได้ที่รายการ power.plan หรือปุ่ม กู้คืน");
             DockPanel.SetDock(head, Dock.Top); dp.Children.Add(head);
+            // สถานะระหว่างทำงาน (กดปุ่ม ใช้ / เพิ่ม แล้วรู้ว่ากำลังทำ — ปุ่มอื่นกดไม่ได้จนเสร็จ)
+            var busy = new TextBlock { Text = "กำลังทำงาน…", Foreground = Theme.Medium, FontWeight = FontWeights.SemiBold, Margin = new Thickness(4, -6, 0, 10), Visibility = Visibility.Collapsed };
+            System.Windows.Automation.AutomationProperties.SetLiveSetting(busy, System.Windows.Automation.AutomationLiveSetting.Polite);
+            DockPanel.SetDock(busy, Dock.Top); dp.Children.Add(busy);
 
             var bar = new DockPanel { Margin = new Thickness(0, 14, 0, 0) };
             var close = new Button { Content = "ปิด", MinWidth = 90, IsCancel = true };
@@ -35,10 +39,25 @@ namespace FrameX.Ui
 
             dp.Children.Add(new ScrollViewer { Content = _sp, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
             Glass.Chrome(this, dp, null, resizable: true);
+            if (owner is MainWindow mw)
+            {
+                Action<bool, string> h = (b, msg) =>
+                {
+                    _sp.IsEnabled = !b; imp.IsEnabled = !b;
+                    busy.Text = msg ?? "กำลังทำงาน…";
+                    busy.Visibility = b ? Visibility.Visible : Visibility.Collapsed;
+                    Cursor = b ? System.Windows.Input.Cursors.AppStarting : null;
+                };
+                mw.BusyChanged += h;
+                Closed += (s, e) => mw.BusyChanged -= h;
+            }
             Reload();
         }
 
-        private void Do(string msg, Action work) => _run(msg, () => { work(); Dispatcher.BeginInvoke(new Action(Reload)); });
+        private void Do(string msg, Action work)
+        {
+            if (!_run(msg, work, Reload)) ThaiBox.Show(this, "กำลังทำงานอื่นอยู่ — รอให้เสร็จก่อน", Fmo.Brand, MessageBoxButton.OK, MessageBoxImage.Information);
+        }
 
         private static TextBlock Section(string t) => new TextBlock { Text = t, FontWeight = FontWeights.SemiBold, Foreground = Theme.Accent, Margin = new Thickness(4, 8, 0, 6) };
 
@@ -55,7 +74,7 @@ namespace FrameX.Ui
             return c;
         }
 
-        private static StackPanel Title(string name, params Border[] pills)
+        private static StackPanel TitleRow(string name, params Border[] pills)
         {
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
             sp.Children.Add(new TextBlock { Text = name, FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
@@ -74,7 +93,7 @@ namespace FrameX.Ui
             {
                 var ap = AutoPlay.Load();
                 var left = new StackPanel();
-                left.Children.Add(Title("สลับอัตโนมัติตอนเล่น FiveM", Dlg.Pill("Auto mode", Theme.Accent)));
+                left.Children.Add(TitleRow("สลับอัตโนมัติตอนเล่น FiveM", Dlg.Pill("Auto mode", Theme.Accent)));
                 left.Children.Add(new TextBlock { Text = "เปิดเกม = ใช้ plan ที่เลือก · ปิดเกม = กลับ plan เดิม (เครื่องเย็น/ประหยัดไฟตอนไม่ได้เล่น)" + (Tasks.Exists(Fmo.TaskFolder, Catalog.TaskAutoBoost) ? "" : "\n⚠ ต้องเปิด Auto mode (รายการ auto.watch) ก่อนถึงจะทำงาน"),
                     Foreground = Theme.Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) });
                 var cb = new ComboBox { MinWidth = 260 };
@@ -103,7 +122,7 @@ namespace FrameX.Ui
             foreach (var p in plans.OrderByDescending(x => x.Active).ThenBy(x => x.BuiltIn ? 0 : 1).ThenBy(x => x.Name))
             {
                 var left = new StackPanel();
-                left.Children.Add(Title(p.Name, p.Active ? Dlg.Pill("● ใช้อยู่", Theme.Low) : null, p.BuiltIn ? Dlg.Pill("Windows", Theme.Muted) : PowerPlans.IsPack(p.Guid) ? Dlg.Pill("Atom", Theme.Info) : p.Own ? Dlg.Pill("FrameX", Theme.Accent) : null));
+                left.Children.Add(TitleRow(p.Name, p.Active ? Dlg.Pill("● ใช้อยู่", Theme.Low) : null, p.BuiltIn ? Dlg.Pill("Windows", Theme.Muted) : PowerPlans.IsPack(p.Guid) ? Dlg.Pill("Atom", Theme.Info) : p.Own ? Dlg.Pill("FrameX", Theme.Accent) : null));
                 left.Children.Add(new TextBlock { Text = PowerPlans.Describe(p), Foreground = Theme.Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) });
                 var btns = new List<Button>();
                 if (!p.Active)
@@ -117,7 +136,7 @@ namespace FrameX.Ui
                         var del = new Button { Content = "ลบ" };
                         del.Click += (s, e) =>
                         {
-                            if (ThaiBox.Show(this, $"ลบ power plan '{name}'?\n(ลบถาวร — ถ้าเป็นของโปรแกรม เพิ่มใหม่ได้จากด้านล่าง)", Fmo.Brand, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+                            if (ThaiBox.Show(this, $"ลบ power plan '{name}'?\n(ลบถาวร — ถ้าเป็นของโปรแกรม เพิ่มใหม่ได้จากด้านล่าง)", Fmo.Brand, MessageBoxButton.YesNo, MessageBoxImage.Warning, "ลบ plan", "ยกเลิก", dangerous: true) == MessageBoxResult.Yes)
                                 Do("กำลังลบ power plan...", () => PowerPlans.Delete(guid));
                         };
                         btns.Add(del);
@@ -132,7 +151,7 @@ namespace FrameX.Ui
             {
                 bool have = plans.Any(x => x.Guid == pre.Guid);
                 var left = new StackPanel();
-                left.Children.Add(Title(pre.Name, pre.Id == _recId ? Dlg.Pill("★ แนะนำ", Theme.Accent) : null, have ? Dlg.Pill("มีแล้ว", Theme.Muted) : null));
+                left.Children.Add(TitleRow(pre.Name, pre.Id == _recId ? Dlg.Pill("★ แนะนำ", Theme.Accent) : null, have ? Dlg.Pill("มีแล้ว", Theme.Muted) : null));
                 left.Children.Add(new TextBlock { Text = pre.Desc, Foreground = Theme.Text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) });
                 left.Children.Add(new TextBlock { Text = "ดี: " + pre.Good, Foreground = Theme.Low, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) });
                 left.Children.Add(new TextBlock { Text = "ข้อเสีย: " + pre.Bad, Foreground = Theme.Medium, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 0) });
@@ -143,7 +162,7 @@ namespace FrameX.Ui
             }
             {
                 var left = new StackPanel();
-                left.Children.Add(Title("Ultimate Performance (ของ Windows)", _recId == "ultimate" ? Dlg.Pill("★ แนะนำ", Theme.Accent) : null));
+                left.Children.Add(TitleRow("Ultimate Performance (ของ Windows)", _recId == "ultimate" ? Dlg.Pill("★ แนะนำ", Theme.Accent) : null));
                 left.Children.Add(new TextBlock { Text = "plan แรงสุดที่ Windows ซ่อนไว้ — เปิดให้ใช้แบบไม่ปรับอะไรเพิ่ม", Foreground = Theme.Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) });
                 var b = new Button { Content = "เปิด + ใช้" };
                 b.Click += (s, e) => Do("กำลังเปิด Ultimate Performance...", PowerPlans.AddWindowsUltimate);
@@ -163,7 +182,7 @@ namespace FrameX.Ui
                 {
                     var cur = plans.FirstOrDefault(x => x.Guid == pk.Guid);
                     var left = new StackPanel();
-                    left.Children.Add(Title(pk.Name, cur?.Active == true ? Dlg.Pill("● ใช้อยู่", Theme.Low) : cur != null ? Dlg.Pill("มีแล้ว", Theme.Muted) : null));
+                    left.Children.Add(TitleRow(pk.Name, cur?.Active == true ? Dlg.Pill("● ใช้อยู่", Theme.Low) : cur != null ? Dlg.Pill("มีแล้ว", Theme.Muted) : null));
                     if (cur != null && !string.Equals(cur.Name, pk.Name, StringComparison.OrdinalIgnoreCase))
                         left.Children.Add(new TextBlock { Text = "ชื่อใน Windows: " + cur.Name, Foreground = Theme.Muted, FontSize = 12, Margin = new Thickness(0, 3, 0, 0) });
                     if (cur?.Active == true) { _sp.Children.Add(Card(left)); continue; }
@@ -186,7 +205,7 @@ namespace FrameX.Ui
             var d = new Microsoft.Win32.OpenFileDialog { Title = "เลือกไฟล์ power plan (.pow)", Filter = "Power plan (*.pow)|*.pow" };
             if (d.ShowDialog(this) != true) return;
             if (ThaiBox.Show(this, $"นำเข้าและใช้ '{System.IO.Path.GetFileName(d.FileName)}'?\n\nไฟล์ .pow เป็นแค่ชุดค่าพลังงาน (ไม่ใช่โปรแกรม) แต่ plan จากเว็บบางตัวปิดการพักของ CPU ทำให้ร้อน/กินไฟ — ใช้จากแหล่งที่เชื่อถือได้\nplan เดิมถูก backup ย้อนได้",
-                    Fmo.AppName, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                    Fmo.Brand, MessageBoxButton.YesNo, MessageBoxImage.Question, "นำเข้าและใช้", "ยกเลิก") != MessageBoxResult.Yes) return;
             string f = d.FileName;
             Do("กำลังนำเข้า power plan...", () => PowerPlans.Import(f));
         }

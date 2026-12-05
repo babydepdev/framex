@@ -95,7 +95,7 @@ namespace FrameX.Tweaks
             if (string.IsNullOrEmpty(want) || !string.Equals(HashOf(fs), want, StringComparison.OrdinalIgnoreCase))
             {
                 fs.Dispose();
-                throw new FmoException("nvidiaProfileInspector.exe ไม่ตรงกับไฟล์ที่โปรแกรมดาวน์โหลดไว้ (อาจถูกแก้ไข) — ไม่รัน ดาวน์โหลดใหม่ที่เมนู เครื่องมือ");
+                throw new FmoException("nvidiaProfileInspector.exe ไม่ตรงกับไฟล์ที่โปรแกรมดาวน์โหลดไว้ (อาจถูกแก้ไข) — ไม่รัน ดาวน์โหลดใหม่ที่หน้า เครื่องมือ > NVIDIA Profile Inspector");
             }
             return fs;
         }

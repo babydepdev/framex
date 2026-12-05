@@ -36,7 +36,7 @@ namespace FrameX.Ui
             {
                 CornerRadius = new CornerRadius(10), Padding = new Thickness(9, 2, 9, 3), VerticalAlignment = VerticalAlignment.Top,
                 Background = new SolidColorBrush(Color.FromArgb(0x30, c.R, c.G, c.B)),
-                Child = new TextBlock { Text = text, Foreground = fg, FontSize = 11, FontWeight = FontWeights.SemiBold }
+                Child = new TextBlock { Text = text, Foreground = fg, FontSize = 12, FontWeight = FontWeights.SemiBold }
             };
         }
     }
@@ -53,8 +53,8 @@ namespace FrameX.Ui
             DockPanel.SetDock(head, Dock.Top); dp.Children.Add(head);
 
             var btns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
-            var close = new Button { Content = "ปิด", Margin = new Thickness(0, 0, 8, 0), MinWidth = 90 };
-            var use = new Button { Content = "ใช้ tweak ที่แนะนำ", Style = (Style)Theme.Dict["AccentButton"] };
+            var close = new Button { Content = "ปิด", Margin = new Thickness(0, 0, 8, 0), MinWidth = 90, IsCancel = true };
+            var use = new Button { Content = "ติ๊กชุดที่แนะนำ", Style = (Style)Theme.Dict["AccentButton"], ToolTip = "ติ๊กรายการที่เหมาะกับเครื่องนี้ให้ — ยังไม่แก้เครื่อง จนกว่าจะกด ใช้ชุด" };
             close.Click += (s, e) => { DialogResult = false; };
             use.Click += (s, e) => { DialogResult = true; };
             btns.Children.Add(close); btns.Children.Add(use);
@@ -72,7 +72,7 @@ namespace FrameX.Ui
                 var pill = Dlg.Pill(label, c); pill.HorizontalAlignment = HorizontalAlignment.Left;
                 Grid.SetColumn(pill, 0); g.Children.Add(pill);
                 var msg = new StackPanel();
-                msg.Children.Add(new TextBlock { Text = f.Area, Foreground = Theme.Muted, FontSize = 11.5 });
+                msg.Children.Add(new TextBlock { Text = f.Area, Foreground = Theme.Muted, FontSize = 12 });
                 msg.Children.Add(new TextBlock { Text = f.Message, TextWrapping = TextWrapping.Wrap, FontSize = 13.5, Margin = new Thickness(0, 1, 0, 0) });
                 if (f.Fix != "") msg.Children.Add(new TextBlock { Text = "→ " + f.Fix, Foreground = Theme.Muted, TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 4, 0, 0) });
                 Grid.SetColumn(msg, 1); g.Children.Add(msg);
@@ -104,7 +104,7 @@ namespace FrameX.Ui
             var dp = new DockPanel { Margin = new Thickness(22, 4, 22, 20) };
             var head = Dlg.Header("โปรแกรมเปิดพร้อม Windows", "เปิดสวิตช์ = ให้เปิดพร้อม Windows · ทุกการเปลี่ยนแปลงถูก backup (ย้อนได้ที่รายการ sys.startup)");
             DockPanel.SetDock(head, Dock.Top); dp.Children.Add(head);
-            var close = new Button { Content = "ปิด", HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0), MinWidth = 90 };
+            var close = new Button { Content = "ปิด", HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0), MinWidth = 90, IsCancel = true };
             close.Click += (s, e) => Close();
             DockPanel.SetDock(close, Dock.Bottom); dp.Children.Add(close);
             dp.Children.Add(new ScrollViewer { Content = _sp, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
@@ -129,7 +129,7 @@ namespace FrameX.Ui
                 var src = Dlg.Pill(it.Source, Theme.Muted); src.Margin = new Thickness(8, 1, 0, 0);
                 nameLine.Children.Add(src);
                 txt.Children.Add(nameLine);
-                txt.Children.Add(new TextBlock { Text = it.Command, Foreground = Theme.Muted, FontSize = 11.5, Margin = new Thickness(0, 3, 12, 0), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = it.Command });
+                txt.Children.Add(new TextBlock { Text = it.Command, Foreground = Theme.Muted, FontSize = 12, Margin = new Thickness(0, 3, 12, 0), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = it.Command });
                 Grid.SetColumn(txt, 0); g.Children.Add(txt);
                 var cb = new CheckBox { IsChecked = it.Enabled, Tag = it, VerticalAlignment = VerticalAlignment.Center };
                 System.Windows.Automation.AutomationProperties.SetName(cb, it.Name);

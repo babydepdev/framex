@@ -13,12 +13,18 @@ namespace FrameX.Tweaks
     /// </summary>
     public sealed class FrameMeter : IDisposable
     {
-        public sealed class Result { public long Frames, Hitches; public double AvgFps, Low1Fps, Seconds; }
+        /// <summary>CpuBoundPct/GpuBoundPct = % ของเฟรมที่ติด CPU / ติดการ์ดจอ (จาก GPUBusy ของ PresentMon 2) — -1 = ไม่มีข้อมูล</summary>
+        public sealed class Result { public long Frames, Hitches; public double AvgFps, Low1Fps, Seconds, CpuBoundPct = -1, GpuBoundPct = -1; }
+
+        // คอขวด: GPUBusy / frame time ≥ 0.9 = การ์ดจอทำงานเต็มทั้งเฟรม (ติดการ์ดจอ), ≤ 0.7 = การ์ดจอรอ CPU (ติด CPU) — เกณฑ์เดียวกับ Perf
+        public const double GpuBoundRatio = 0.9, CpuBoundRatio = 0.7;
+        private long _boundFrames, _cpuFrames, _gpuFrames;
+        private int _gcol = -1;
 
         private const int Buckets = 2000;   // 0-200 ms
         private readonly long[] _hist = new long[Buckets + 1];
         private double _sumMs; private long _count;
-        private readonly Queue<(long at, double ms)> _recent = new Queue<(long, double)>();
+        private readonly Queue<(long at, double ms, double ratio)> _recent = new Queue<(long, double, double)>();
         private double _recentSum;
         // เฟรมกระตุก (hitch): ช้ากว่า 25 ms และช้ากว่าค่าเฉลี่ย 1 วินาทีล่าสุด 2.5 เท่า — เก็บเวลาไว้จับคู่กับสิ่งที่เกิดในเครื่องตอนนั้น
         public const double HitchMinMs = 25, HitchFactor = 2.5;
@@ -61,14 +67,22 @@ namespace FrameX.Tweaks
             {
                 for (int i = 0; i < parts.Length; i++)
                 {
-                    string h = parts[i].Trim();
-                    if (h.Equals("MsBetweenPresents", StringComparison.OrdinalIgnoreCase) || h.Equals("FrameTime", StringComparison.OrdinalIgnoreCase)) { _col = i; break; }
+                    string h = parts[i].Trim().Trim('"');
+                    if (_col < 0 && (h.Equals("MsBetweenPresents", StringComparison.OrdinalIgnoreCase) || h.Equals("FrameTime", StringComparison.OrdinalIgnoreCase))) _col = i;
+                    if (_gcol < 0 && (h.Equals("GPUBusy", StringComparison.OrdinalIgnoreCase) || h.Equals("MsGPUBusy", StringComparison.OrdinalIgnoreCase) || h.Equals("msGPUActive", StringComparison.OrdinalIgnoreCase))) _gcol = i;
                 }
                 return;
             }
             if (parts.Length <= _col || !double.TryParse(parts[_col], NumberStyles.Float, CultureInfo.InvariantCulture, out double ms) || ms <= 0 || ms >= 1000) return;
+            double ratio = -1;
+            if (_gcol >= 0 && parts.Length > _gcol && double.TryParse(parts[_gcol], NumberStyles.Float, CultureInfo.InvariantCulture, out double g) && g >= 0 && g < 1000) ratio = g / ms;
             lock (_lock)
             {
+                if (ratio >= 0)
+                {
+                    _boundFrames++;
+                    if (ratio >= GpuBoundRatio) _gpuFrames++; else if (ratio <= CpuBoundRatio) _cpuFrames++;
+                }
                 _hist[Math.Min(Buckets, (int)(ms * 10))]++;
                 _sumMs += ms; _count++;
                 long now = Now();
@@ -79,7 +93,7 @@ namespace FrameX.Tweaks
                     _hitchCount++;
                     if (_hitches.Count < MaxHitches) _hitches.Add(_wallAt.AddMilliseconds(now));
                 }
-                _recent.Enqueue((now, ms)); _recentSum += ms;
+                _recent.Enqueue((now, ms, ratio)); _recentSum += ms;
             }
         }
 
@@ -93,6 +107,22 @@ namespace FrameX.Tweaks
         private readonly DateTime _wallAt = DateTime.Now;
         internal long? FakeNow;
         private long Now() => FakeNow ?? _clock.ElapsedMilliseconds;
+
+        /// <summary>คอขวดตอนนี้ (1 วินาทีล่าสุด): "CPU" / "GPU" / "Mixed" / "" = ไม่มีข้อมูล GPUBusy</summary>
+        public string CurrentBound
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    Trim(Now());
+                    var r = _recent.Select(x => x.ratio).Where(x => x >= 0).OrderBy(x => x).ToList();
+                    if (r.Count < 5) return "";
+                    double med = r[r.Count / 2];
+                    return med >= GpuBoundRatio ? "GPU" : med <= CpuBoundRatio ? "CPU" : "Mixed";
+                }
+            }
+        }
 
         /// <summary>เวลาที่เกิดเฟรมกระตุก (เก็บสูงสุด 20000 ครั้ง)</summary>
         public List<DateTime> Hitches() { lock (_lock) return _hitches.ToList(); }
@@ -125,7 +155,11 @@ namespace FrameX.Tweaks
                     long take = Math.Min(_hist[b], need - got);
                     slowSum += take * (b + 0.5) / 10.0; got += take;
                 }
-                return new Result { Frames = _count, Hitches = _hitchCount, Seconds = _sumMs / 1000, AvgFps = 1000.0 * _count / _sumMs, Low1Fps = got == 0 ? 0 : 1000.0 / (slowSum / got) };
+                return new Result
+                {
+                    Frames = _count, Hitches = _hitchCount, Seconds = _sumMs / 1000, AvgFps = 1000.0 * _count / _sumMs, Low1Fps = got == 0 ? 0 : 1000.0 / (slowSum / got),
+                    CpuBoundPct = _boundFrames < 100 ? -1 : 100.0 * _cpuFrames / _boundFrames, GpuBoundPct = _boundFrames < 100 ? -1 : 100.0 * _gpuFrames / _boundFrames
+                };
             }
         }
 

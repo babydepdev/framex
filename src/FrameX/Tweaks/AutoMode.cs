@@ -232,7 +232,10 @@ namespace FrameX.Tweaks
                                         Stutter.Report st = null;
                                         if (fps != null && hitches != null) { try { st = Stutter.Analyze(play.Snapshot(), hitches, fps.Hitches, (end - playStart).TotalMinutes); } catch { } }
                                         play.Dispose();
-                                        if (playStats) PlayStats.Save(sum, playStart, end, fps, st);
+                                        JObj rec = playStats ? PlayStats.Save(sum, playStart, end, fps, st) : null;
+                                        // FPS เป้าหมาย: ลด/คืนกราฟิกของเซิร์ฟที่บันทึกไว้ตามผลการเล่นครั้งนี้
+                                        try { string tune = AutoTune.AfterPlay(rec); if (tune != null) Toast.Show("FrameX: FPS เป้าหมาย", tune, warn: false); }
+                                        catch (Exception e) { Fmo.Log("FPS เป้าหมาย: " + e.Message, LogLevel.WARN); }
                                         if (ap.Summary) AutoPlay.NotifySummary(sum, fps, playStart, end, st);
                                     }
                                     catch (Exception e) { Fmo.Log("บันทึกการเล่นไม่ได้: " + e.Message, LogLevel.WARN); }

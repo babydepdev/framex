@@ -25,6 +25,12 @@ namespace FrameX.Ui
         public static readonly IEasingFunction Spring = new SpringEase();
         public static readonly IEasingFunction Out = new CubicEase { EasingMode = EasingMode.EaseOut };
 
+        /// <summary>ผู้ใช้ปิด "ภาพเคลื่อนไหวใน Windows" (Settings > Accessibility > Visual effects) -> แสดงผลทันที ไม่ไหล/เด้ง</summary>
+        public static bool Reduced
+        {
+            get { try { return !SystemParameters.ClientAreaAnimation; } catch { return false; } }
+        }
+
         private static DoubleAnimation A(double? from, double to, double ms, IEasingFunction ease, double delayMs = 0) =>
             new DoubleAnimation { From = from, To = to, Duration = TimeSpan.FromMilliseconds(ms), EasingFunction = ease, BeginTime = TimeSpan.FromMilliseconds(delayMs) };
 
@@ -40,6 +46,12 @@ namespace FrameX.Ui
         public static void Enter(UIElement el, double delayMs = 0, double dy = 16, double dx = 0, double ms = 520)
         {
             var t = Translate(el);
+            if (Reduced)
+            {
+                el.BeginAnimation(UIElement.OpacityProperty, null); el.Opacity = 1;
+                t.BeginAnimation(TranslateTransform.XProperty, null); t.BeginAnimation(TranslateTransform.YProperty, null); t.X = 0; t.Y = 0;
+                return;
+            }
             el.Opacity = 0;
             var fade = A(0, 1, ms * 0.6, Out, delayMs);
             // จบแล้วคืนค่าจริง (Opacity=1, เลื่อน=0) และถอด animation ออก
@@ -54,6 +66,7 @@ namespace FrameX.Ui
         public static void Pop(FrameworkElement el, double from = 0.9, double ms = 520)
         {
             el.RenderTransformOrigin = new Point(0.5, 0.5);
+            if (Reduced) { el.Opacity = 1; return; }
             var s = new ScaleTransform(from, from);
             el.RenderTransform = s;
             el.Opacity = 0;
@@ -69,6 +82,7 @@ namespace FrameX.Ui
         public static void Width(FrameworkElement el, double to, double ms = 700)
         {
             double from = double.IsNaN(el.Width) ? 0 : el.ActualWidth;
+            if (Reduced) { el.BeginAnimation(FrameworkElement.WidthProperty, null); el.Width = Math.Max(0, to); return; }
             el.BeginAnimation(FrameworkElement.WidthProperty, A(from, Math.Max(0, to), ms, Spring));
         }
 
@@ -77,7 +91,7 @@ namespace FrameX.Ui
         {
             int from = tb.Tag is int prev ? prev : 0;
             tb.Tag = to;
-            if (from == to) { tb.Text = format(to); return; }
+            if (from == to || Reduced) { tb.Text = format(to); return; }
             // นับด้วยเฟรมของ WPF (CompositionTarget.Rendering) จนครบเวลาแล้วหยุดเอง
             var start = DateTime.UtcNow;
             EventHandler tick = null;

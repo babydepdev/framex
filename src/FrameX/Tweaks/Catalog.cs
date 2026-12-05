@@ -888,7 +888,7 @@ namespace FrameX.Tweaks
             {
                 Id = "sys.startup", Category = "System", Risk = "Low",
                 Name = "ปิดโปรแกรมเปิดพร้อม Windows (ตามรายการ)",
-                Desc = "ปิด startup apps ที่ชื่อตรงกับ DisablePatterns (ใช้ * ได้) ด้วยกลไกเดียวกับ Task Manager > Startup (StartupApproved — เปิดกลับได้ทุกเมื่อ)\nจัดการทีละตัวได้ที่เมนู เครื่องมือ > Startup apps\n*ไม่ใส่ Discord/Steam เพราะเซิร์ฟ FiveM หลายที่ต้องใช้",
+                Desc = "ปิด startup apps ที่ชื่อตรงกับ DisablePatterns (ใช้ * ได้) ด้วยกลไกเดียวกับ Task Manager > Startup (StartupApproved — เปิดกลับได้ทุกเมื่อ)\nจัดการทีละตัวได้ที่หน้า เครื่องมือ > โปรแกรมเปิดพร้อม Windows\n*ไม่ใส่ Discord/Steam เพราะเซิร์ฟ FiveM หลายที่ต้องใช้",
                 Params = new JObj { ["DisablePatterns"] = L("OneDrive*", "*Teams*", "Spotify*", "EpicGamesLauncher*", "MicrosoftEdgeAutoLaunch*", "Skype*", "Cortana*", "Copilot*", "CCleaner*", "AdobeGCInvoker*") },
                 Apply = p =>
                 {
@@ -1085,10 +1085,10 @@ namespace FrameX.Tweaks
             {
                 Id = "gpu.nvidia", Category = "Gpu", Risk = "Medium",
                 Name = "NVIDIA: สร้างโปรไฟล์ FiveM (ผ่าน NVIDIA Profile Inspector)",
-                Desc = "สร้างไฟล์ .nip แล้ว import ด้วย NVIDIA Profile Inspector (ต้องดาวน์โหลดก่อนที่เมนู เครื่องมือ)\n" +
+                Desc = "สร้างไฟล์ .nip แล้ว import ด้วย NVIDIA Profile Inspector (ต้องดาวน์โหลดก่อนที่หน้า เครื่องมือ > NVIDIA Profile Inspector)\n" +
                        "- PreferMaxPerformance: PREFERRED_PSTATE (0x1057EB71) = 1 Prefer maximum performance\n" +
                        "- LowLatency: PRERENDERLIMIT (0x007BA09E) = 1\n" +
-                       "- MaxFps: Max Frame Rate (FRL_FPS 0x10835002) จำกัด FPS ให้เฟรมนิ่ง — '' = ไม่แตะ, 0 = ไม่จำกัด, ตัวเลข = FPS (เมนู เครื่องมือ > จำกัด FPS ให้นิ่ง แนะนำค่าให้)\n" +
+                       "- MaxFps: Max Frame Rate (FRL_FPS 0x10835002) จำกัด FPS ให้เฟรมนิ่ง — '' = ไม่แตะ, 0 = ไม่จำกัด, ตัวเลข = FPS (หน้า เครื่องมือ > จำกัด FPS ให้นิ่ง แนะนำค่าให้)\n" +
                        "- TextureFilterQuality: QUALITY_ENHANCEMENTS (0x00CE2691) 20=High performance 10=Performance 0=Quality -10=High quality ('' = ไม่แตะ)\n" +
                        "ผูกกับ FiveM.exe และ GTAProcess ทุก build — ย้อนกลับ: ลบโปรไฟล์ใน NPI (โปรแกรมย้อนให้ไม่ได้)",
                 Params = new JObj { ["PreferMaxPerformance"] = true, ["LowLatency"] = true, ["TextureFilterQuality"] = 10L, ["MaxFps"] = "", ["ProfileName"] = "FiveM (5M Optimizer)" },
@@ -1096,7 +1096,7 @@ namespace FrameX.Tweaks
                 {
                     if (!Fmo.Win.Gpu.ToUpperInvariant().Contains("NVIDIA")) throw new SkipException("ไม่พบการ์ด NVIDIA");
                     string npi = Tools.NpiPath;
-                    if (!File.Exists(npi)) throw new SkipException("ยังไม่มี NVIDIA Profile Inspector — ใช้เมนู เครื่องมือ > ดาวน์โหลด NVIDIA Profile Inspector ก่อน");
+                    if (!File.Exists(npi)) throw new SkipException("ยังไม่มี NVIDIA Profile Inspector — ดาวน์โหลดก่อนที่หน้า เครื่องมือ > NVIDIA Profile Inspector");
                     using (Tools.OpenVerifiedNpi()) { }   // ตรวจ hash ก่อน (แม้ตอนจำลอง) — ไม่ตรง = Failed
                     var exes = FiveM.Executables().Select(Path.GetFileName).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                     if (exes.Count == 0) throw new SkipException("ไม่พบ FiveM");
@@ -1209,7 +1209,7 @@ namespace FrameX.Tweaks
             {
                 Id = "booster.live", Category = "Booster", Risk = "Low",
                 Name = "ตั้ง Priority / CPU Affinity ให้ FiveM ที่กำลังเล่นอยู่",
-                Desc = "ใช้กับเกมที่เปิดอยู่ตอนกด Boost (ไม่ถาวร — ใช้ auto.watch ถ้าต้องการทุกครั้ง)\nPriority: High / AboveNormal / Normal / None\nAffinity:\n- auto = Ryzen X3D แบบ 2 CCD (7900X3D/7950X3D/9900X3D/9950X3D) ผูกเกมกับ CCD0 ที่มี 3D V-Cache (ครึ่งแรกของ logical CPU)\n- ccd0 / ccd1 = ครึ่งแรก / ครึ่งหลัง\n- nosmt = 1 thread ต่อ core (เฉพาะ CPU ที่ logical = 2×cores)\n- 0xFFFF = mask เอง  |  off = ไม่แตะ",
+                Desc = "ใช้กับเกมที่เปิดอยู่ตอนกด Boost (ไม่ถาวร — ใช้ auto.watch ถ้าต้องการทุกครั้ง)\nPriority: High / AboveNormal / Normal / None\nAffinity:\n- auto = Ryzen X3D แบบ 2 CCD (7900X3D/7950X3D/9900X3D/9950X3D) ผูกเกมกับ CCD0 ที่มี 3D V-Cache (ครึ่งแรกของ logical CPU)\n- pcores = Intel รุ่น 12 ขึ้นไป (P-core + E-core) ให้เกมใช้เฉพาะ P-core — auto เลือกให้เองบน Windows 10 (ไม่มี Thread Director) · ยืนยันผลด้วย A/B test\n- ccd0 / ccd1 = ครึ่งแรก / ครึ่งหลัง\n- nosmt = 1 thread ต่อ core (เฉพาะ CPU ที่ logical = 2×cores)\n- 0xFFFF = mask เอง  |  off = ไม่แตะ",
                 Params = new JObj { ["Priority"] = "High", ["Affinity"] = "auto" },
                 Apply = p =>
                 {

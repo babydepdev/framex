@@ -17,7 +17,7 @@ namespace FrameX.Ui
         public static readonly Brush Panel2 = A(0x1C, 255, 255, 255);
         public static readonly Brush Inset = A(0x2A, 0, 0, 0);
         public static readonly Brush Line = Glass.Rim(0x50, 0x20);
-        public static readonly SolidColorBrush Text = B("#FFFFFF"), Muted = B("#B8B8C2"), Accent = B("#FF3B3B"), AccentDark = B("#B3000C"),
+        public static readonly SolidColorBrush Text = B("#FFFFFF"), Muted = B("#C8C8D2"), Accent = B("#FF3B3B"), AccentDark = B("#B3000C"),
             Low = B("#30D158"), Medium = B("#FFD60A"), High = B("#FF453A"), Info = B("#64D2FF"), Dry = B("#5AC8FA");
 
         /// <summary>ฟอนต์ที่ฝังไว้ (ตัวอักษรไทยตกไปที่ Noto Sans Thai อัตโนมัติ) — ถ้าโหลดไม่ได้ใช้ฟอนต์ของระบบ</summary>
@@ -63,8 +63,25 @@ namespace FrameX.Ui
         private const string Xaml = @"
 <ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
   <SolidColorBrush x:Key='Text' Color='#FFFFFF'/>
-  <SolidColorBrush x:Key='Muted' Color='#B8B8C2'/>
+  <SolidColorBrush x:Key='Muted' Color='#C8C8D2'/>
   <SolidColorBrush x:Key='Accent' Color='#FF3B3B'/>
+
+  <!-- กรอบโฟกัสตอนใช้คีย์บอร์ด (Tab) — ขึ้นเฉพาะเมื่อเลื่อนด้วยคีย์บอร์ด ไม่ขึ้นตอนคลิกเมาส์ -->
+  <Style x:Key='FocusPill'><Setter Property='Control.Template'><Setter.Value><ControlTemplate>
+    <Border CornerRadius='19' BorderBrush='#FFFF7A7A' BorderThickness='2' Margin='-3' SnapsToDevicePixels='True'/>
+  </ControlTemplate></Setter.Value></Setter></Style>
+  <Style x:Key='FocusSide'><Setter Property='Control.Template'><Setter.Value><ControlTemplate>
+    <Border CornerRadius='12' BorderBrush='#FFFF7A7A' BorderThickness='2' Margin='6,-1,6,-1' SnapsToDevicePixels='True'/>
+  </ControlTemplate></Setter.Value></Setter></Style>
+  <Style x:Key='FocusSwitch'><Setter Property='Control.Template'><Setter.Value><ControlTemplate>
+    <Border CornerRadius='16' BorderBrush='#FFFF7A7A' BorderThickness='2' Margin='-4' SnapsToDevicePixels='True'/>
+  </ControlTemplate></Setter.Value></Setter></Style>
+  <Style x:Key='FocusBox'><Setter Property='Control.Template'><Setter.Value><ControlTemplate>
+    <Border CornerRadius='12' BorderBrush='#FFFF7A7A' BorderThickness='2' Margin='-3' SnapsToDevicePixels='True'/>
+  </ControlTemplate></Setter.Value></Setter></Style>
+  <Style x:Key='FocusRow'><Setter Property='Control.Template'><Setter.Value><ControlTemplate>
+    <Border CornerRadius='20' BorderBrush='#FFFF7A7A' BorderThickness='2' Margin='-2' SnapsToDevicePixels='True'/>
+  </ControlTemplate></Setter.Value></Setter></Style>
   <LinearGradientBrush x:Key='GlassFill' StartPoint='0,0' EndPoint='1,1'><GradientStop Color='#26FFFFFF' Offset='0'/><GradientStop Color='#10FFFFFF' Offset='1'/></LinearGradientBrush>
   <LinearGradientBrush x:Key='GlassHover' StartPoint='0,0' EndPoint='1,1'><GradientStop Color='#3CFFFFFF' Offset='0'/><GradientStop Color='#1EFFFFFF' Offset='1'/></LinearGradientBrush>
   <SolidColorBrush x:Key='Inset' Color='#2A000000'/>
@@ -88,7 +105,7 @@ namespace FrameX.Ui
     <Setter Property='BorderBrush' Value='{StaticResource Rim}'/>
     <Setter Property='Padding' Value='16,7'/>
     <Setter Property='Cursor' Value='Hand'/>
-    <Setter Property='FocusVisualStyle' Value='{x:Null}'/>
+    <Setter Property='FocusVisualStyle' Value='{StaticResource FocusPill}'/>
     <Setter Property='RenderTransformOrigin' Value='0.5,0.5'/>
     <Setter Property='Template'>
       <Setter.Value>
@@ -140,6 +157,28 @@ namespace FrameX.Ui
     <Setter Property='FontWeight' Value='SemiBold'/>
   </Style>
 
+  <!-- การ์ดที่กดได้ (หน้าเครื่องมือ) — เนื้อหาชิดซ้าย เต็มกว้าง -->
+  <Style x:Key='CardButton' TargetType='{x:Type Button}'>
+    <Setter Property='Foreground' Value='{StaticResource Text}'/>
+    <Setter Property='Cursor' Value='Hand'/>
+    <Setter Property='HorizontalContentAlignment' Value='Stretch'/>
+    <Setter Property='FocusVisualStyle' Value='{StaticResource FocusBox}'/>
+    <Setter Property='Template'>
+      <Setter.Value>
+        <ControlTemplate TargetType='{x:Type Button}'>
+          <Border x:Name='bd' CornerRadius='16' Background='#7A1E2030' BorderBrush='#38FFFFFF' BorderThickness='1' Padding='14,12'>
+            <ContentPresenter HorizontalAlignment='Stretch' VerticalAlignment='Center'/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='bd' Property='Background' Value='#A0343646'/><Setter TargetName='bd' Property='BorderBrush' Value='#70FFFFFF'/></Trigger>
+            <Trigger Property='IsPressed' Value='True'><Setter TargetName='bd' Property='Background' Value='#C0402A30'/></Trigger>
+            <Trigger Property='IsEnabled' Value='False'><Setter Property='Opacity' Value='0.45'/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <!-- ปุ่มกลมแบบลูกแก้ว (ไม่ได้ใช้ในหน้าหลักแล้ว คงไว้ให้หน้าอื่น) -->
   <Style x:Key='RoundButton' TargetType='{x:Type Button}' BasedOn='{StaticResource AccentButton}'/>
 
@@ -147,7 +186,7 @@ namespace FrameX.Ui
   <Style x:Key='Tab' TargetType='{x:Type RadioButton}'>
     <Setter Property='Foreground' Value='{StaticResource Muted}'/>
     <Setter Property='Cursor' Value='Hand'/>
-    <Setter Property='FocusVisualStyle' Value='{x:Null}'/>
+    <Setter Property='FocusVisualStyle' Value='{StaticResource FocusPill}'/>
     <Setter Property='Template'>
       <Setter.Value>
         <ControlTemplate TargetType='{x:Type RadioButton}'>
@@ -186,7 +225,7 @@ namespace FrameX.Ui
   <Style x:Key='SideItem' TargetType='{x:Type RadioButton}'>
     <Setter Property='Foreground' Value='{StaticResource Text}'/>
     <Setter Property='Cursor' Value='Hand'/>
-    <Setter Property='FocusVisualStyle' Value='{x:Null}'/>
+    <Setter Property='FocusVisualStyle' Value='{StaticResource FocusSide}'/>
     <Setter Property='Template'>
       <Setter.Value>
         <ControlTemplate TargetType='{x:Type RadioButton}'>
@@ -215,7 +254,7 @@ namespace FrameX.Ui
     <Setter Property='Foreground' Value='{StaticResource Text}'/>
     <Setter Property='VerticalAlignment' Value='Center'/>
     <Setter Property='Cursor' Value='Hand'/>
-    <Setter Property='FocusVisualStyle' Value='{x:Null}'/>
+    <Setter Property='FocusVisualStyle' Value='{StaticResource FocusSwitch}'/>
     <Setter Property='Template'>
       <Setter.Value>
         <ControlTemplate TargetType='{x:Type CheckBox}'>
@@ -252,6 +291,41 @@ namespace FrameX.Ui
               </Storyboard></BeginStoryboard></Trigger.ExitActions>
             </Trigger>
             <Trigger Property='IsEnabled' Value='False'><Setter Property='Opacity' Value='0.4'/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- ช่องติ๊ก (สี่เหลี่ยม) = 'เลือก' เฉย ๆ ยังไม่แก้เครื่อง — คนละแบบกับสวิตช์ที่ทำทันที -->
+  <Style x:Key='Tick' TargetType='{x:Type CheckBox}'>
+    <Setter Property='Foreground' Value='{StaticResource Text}'/>
+    <Setter Property='VerticalAlignment' Value='Center'/>
+    <Setter Property='Cursor' Value='Hand'/>
+    <Setter Property='FocusVisualStyle' Value='{StaticResource FocusBox}'/>
+    <Setter Property='Template'>
+      <Setter.Value>
+        <ControlTemplate TargetType='{x:Type CheckBox}'>
+          <StackPanel Orientation='Horizontal' Background='Transparent'>
+            <Grid Width='22' Height='22' VerticalAlignment='Center'>
+              <Border x:Name='box' CornerRadius='7' Background='#22FFFFFF' BorderBrush='#70FFFFFF' BorderThickness='1.5'/>
+              <Border x:Name='on' CornerRadius='7' Background='{StaticResource AccentGlass}' BorderBrush='#90FFFFFF' BorderThickness='1' Opacity='0'/>
+              <Path x:Name='mark' Data='M 5.5,11.5 L 9.5,15.5 L 16.5,7' Stroke='White' StrokeThickness='2.4' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round' Opacity='0'/>
+            </Grid>
+            <ContentPresenter Margin='9,0,0,0' VerticalAlignment='Center'/>
+          </StackPanel>
+          <ControlTemplate.Triggers>
+            <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='box' Property='BorderBrush' Value='#C0FFFFFF'/></Trigger>
+            <Trigger Property='IsChecked' Value='True'>
+              <Setter TargetName='mark' Property='Opacity' Value='1'/>
+              <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                <DoubleAnimation Storyboard.TargetName='on' Storyboard.TargetProperty='Opacity' To='1' Duration='0:0:0.15'/>
+              </Storyboard></BeginStoryboard></Trigger.EnterActions>
+              <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                <DoubleAnimation Storyboard.TargetName='on' Storyboard.TargetProperty='Opacity' To='0' Duration='0:0:0.15'/>
+              </Storyboard></BeginStoryboard></Trigger.ExitActions>
+            </Trigger>
+            <Trigger Property='IsEnabled' Value='False'><Setter Property='Opacity' Value='0.35'/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
       </Setter.Value>
@@ -334,7 +408,7 @@ namespace FrameX.Ui
         <ControlTemplate TargetType='{x:Type ContextMenu}'>
           <Border Margin='0,0,14,14' CornerRadius='14' Background='{StaticResource MenuBg}' BorderBrush='{StaticResource Rim}' BorderThickness='1' Padding='6'>
             <Border.Effect><DropShadowEffect BlurRadius='22' ShadowDepth='6' Direction='270' Opacity='0.55'/></Border.Effect>
-            <!-- เมนูเครื่องมือยาว ~30 รายการ: เลื่อนได้เมื่อสูงเกินจอ -->
+            <!-- เลื่อนได้เมื่อสูงเกินจอ (ใช้กับเมนูคลิกขวาของแถว) -->
             <ScrollViewer VerticalScrollBarVisibility='Auto' CanContentScroll='False' MaxHeight='{Binding Source={x:Static SystemParameters.WorkArea}, Path=Height}'>
               <StackPanel IsItemsHost='True' KeyboardNavigation.DirectionalNavigation='Cycle'/>
             </ScrollViewer>
@@ -397,7 +471,7 @@ namespace FrameX.Ui
   <Style TargetType='{x:Type ComboBox}'>
     <Setter Property='Foreground' Value='{StaticResource Text}'/>
     <Setter Property='Cursor' Value='Hand'/>
-    <Setter Property='FocusVisualStyle' Value='{x:Null}'/>
+    <Setter Property='FocusVisualStyle' Value='{StaticResource FocusBox}'/>
     <Setter Property='Template'>
       <Setter.Value>
         <ControlTemplate TargetType='{x:Type ComboBox}'>

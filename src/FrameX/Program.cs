@@ -436,7 +436,7 @@ namespace FrameX
             {
                 var cfg = ResolveConfig(a);
                 Out(Share.Encode(cfg), ConsoleColor.Green);
-                Out("ส่งโค้ดนี้ให้เพื่อน — เพื่อนใช้: เครื่องมือ > นำเข้าโค้ดแชร์ หรือ -ImportCode <โค้ด> (path ในเครื่องไม่ถูกใส่ในโค้ด)", ConsoleColor.DarkGray);
+                Out("ส่งโค้ดนี้ให้เพื่อน — เพื่อนใช้: หน้า เครื่องมือ > โค้ดแชร์ชุดตั้งค่า > นำเข้าของเพื่อน หรือ -ImportCode <โค้ด> (path ในเครื่องไม่ถูกใส่ในโค้ด)", ConsoleColor.DarkGray);
                 return 0;
             }
             if (a.Has("importcode"))
@@ -531,7 +531,7 @@ namespace FrameX
             if (a.Has("play"))
             {
                 var p = ServerProfiles.Find(a["play"]);
-                if (p == null) { Fmo.Log($"ไม่พบเซิร์ฟชื่อ '{a["play"]}' — เพิ่มที่เมนู เครื่องมือ > เซิร์ฟของฉัน", LogLevel.ERR); return 2; }
+                if (p == null) { Fmo.Log($"ไม่พบเซิร์ฟชื่อ '{a["play"]}' — เพิ่มที่หน้า เครื่องมือ > เซิร์ฟของฉัน", LogLevel.ERR); return 2; }
                 ServerProfiles.Play(p);
                 return 0;
             }

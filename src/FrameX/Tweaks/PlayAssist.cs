@@ -129,7 +129,7 @@ namespace FrameX.Tweaks
             string label = last?.Str("Label") ?? "";
             var flags = (last?["Flags"] as List<object> ?? new List<object>()).Select(x => Convert.ToString(x, Fmo.IC)).ToList();
             var parts = new List<string>();
-            if (fps != null && fps.Frames > 100) parts.Add($"FPS เฉลี่ย {fps.AvgFps:0} · 1% low {fps.Low1Fps:0}");
+            if (fps != null && fps.Frames > 100) parts.Add($"FPS เฉลี่ย {fps.AvgFps:0} · 1% low {fps.Low1Fps:0}" + (fps.CpuBoundPct >= 60 ? " · ติด CPU" : fps.GpuBoundPct >= 60 ? " · ติดการ์ดจอ" : ""));
             if (stutter != null && stutter.PerMin >= 1) parts.Add(Stutter.Short(stutter));
             if (m != null)
             {
@@ -137,7 +137,7 @@ namespace FrameX.Tweaks
                 if (m.VramUsedMaxMB > 0 && m.VramTotalMB > 0) parts.Add($"VRAM สูงสุด {m.VramUsedMaxMB / 1024:0.0}/{m.VramTotalMB / 1024:0} GB");
                 if (m.CpuUtilAvg > 0) parts.Add($"CPU เฉลี่ย {m.CpuUtilAvg:0}%");
             }
-            var names = new Dictionary<string, string> { ["VramFull"] = "VRAM เต็ม", ["Thermal"] = "การ์ดจอร้อนจนลดความเร็ว", ["CpuThrottle"] = "CPU ลดความเร็ว", ["NuiHeavy"] = "UI ของเซิร์ฟกินเครื่อง", ["DpcHigh"] = "driver แย่ง CPU" };
+            var names = new Dictionary<string, string> { ["VramFull"] = "VRAM เต็ม", ["Thermal"] = "การ์ดจอร้อนจนลดความเร็ว", ["CpuThrottle"] = "CPU ลดความเร็ว", ["NuiHeavy"] = "UI ของเซิร์ฟกินเครื่อง", ["DpcHigh"] = "driver แย่ง CPU", ["RamLow"] = "RAM เครื่องใกล้เต็ม" };
             string problems = flags.Count == 0 ? "ไม่พบปัญหา 👍" : "พบ: " + string.Join(", ", flags.Select(f => names.TryGetValue(f, out var n) ? n : f)) + " — ดูวิธีแก้ที่ สุขภาพเครื่อง";
             string title = $"เล่น {minutes:0} นาที" + (string.IsNullOrEmpty(label) ? "" : " · " + label);
             string body = (parts.Count > 0 ? string.Join(" · ", parts) + "\n" : "") + problems;
@@ -243,7 +243,7 @@ namespace FrameX.Tweaks
                         var r = Native.Exec("powercfg.exe", "/q", plan, "19cbb8fa-5279-450e-9fac-8a3d5fedd0c1", "12bbebe6-58d6-4636-95bb-3217ef867c1a");
                         var m = Regex.Match(r.Output, @"Current AC Power Setting Index:\s*0x([0-9a-f]+)", RegexOptions.IgnoreCase);
                         if (m.Success && Convert.ToInt32(m.Groups[1].Value, 16) != 0)
-                            f.Add(new Finding("WARN", "Wi-Fi", "Wi-Fi ตั้งโหมดประหยัดพลังงาน (ใน power plan) — ping กระโดดเป็นช่วง ๆ", "เครื่องมือ > เลือก Power plan > ใช้ plan ของ FrameX (ตั้ง Wi-Fi = Maximum Performance ให้)"));
+                            f.Add(new Finding("WARN", "Wi-Fi", "Wi-Fi ตั้งโหมดประหยัดพลังงาน (ใน power plan) — ping กระโดดเป็นช่วง ๆ", "Power plan (เมนูด้านซ้าย) > ใช้ plan ของ FrameX (ตั้ง Wi-Fi = Maximum Performance ให้)"));
                     }
                 }
                 catch { }

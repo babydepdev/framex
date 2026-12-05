@@ -69,7 +69,7 @@ namespace FrameX.Ui
                 };
                 g.Children.Add(sh);
             }
-            g.Children.Add(new Border { CornerRadius = new CornerRadius(radius), Background = Dark(0x62) });
+            g.Children.Add(new Border { CornerRadius = new CornerRadius(radius), Background = Dark(0x78) });   // ทึบขึ้นให้ตัวหนังสือรองอ่านชัดบนฉากหลังสีสด
             g.Children.Add(new Border { CornerRadius = new CornerRadius(radius), Background = Fill(fill), BorderBrush = Rim(), BorderThickness = new Thickness(1.2) });
             g.Children.Add(new Border { CornerRadius = new CornerRadius(Math.Max(0, radius - 1.5)), Margin = new Thickness(1.5), BorderBrush = InnerRim(), BorderThickness = new Thickness(1), IsHitTestVisible = false });
             g.Children.Add(new Border { CornerRadius = new CornerRadius(radius), Background = Sheen(), IsHitTestVisible = false });
@@ -83,7 +83,7 @@ namespace FrameX.Ui
             return new Border
             {
                 Child = child, Margin = margin, CornerRadius = new CornerRadius(radius),
-                Background = Dark((byte)Math.Min(255, 0x50 + fill * 2)), BorderBrush = Rim(0x90, 0x50), BorderThickness = new Thickness(1)
+                Background = Dark((byte)Math.Min(255, 0x64 + fill * 2)), BorderBrush = Rim(0x90, 0x50), BorderThickness = new Thickness(1)
             };
         }
 
@@ -126,7 +126,7 @@ namespace FrameX.Ui
             ribbons.Children.Add(Ribbon("M -100,260 C 260,120 520,360 860,240 S 1380,40 1750,180 L 1750,300 C 1380,200 1080,420 760,380 S 220,260 -100,400 Z", C(0xFF, 0x5A, 0x8B, 0xFF), C(0xFF, 0x22, 0xD3, 0xEE), 0.35));
             cv.Children.Add(ribbons);
             // หรี่ฉากหลังเล็กน้อย ให้ตัวหนังสือบนกระจกใสอ่านง่าย
-            cv.Children.Add(new Rectangle { Width = 1600, Height = 1000, Fill = S(0x70, 0x05, 0x06, 0x10) });
+            cv.Children.Add(new Rectangle { Width = 1600, Height = 1000, Fill = S(0x88, 0x05, 0x06, 0x10) });
             var vb = new Viewbox { Stretch = Stretch.UniformToFill, Child = cv, IsHitTestVisible = false, CacheMode = new BitmapCache() };
             // ฉากหลังต้องไม่กำหนดขนาดหน้าต่าง (หน้าต่าง SizeToContent เช่นกล่อง confirm จะยืดตามภาพ 1600x1000)
             return new FillOnly { Child = vb, IsHitTestVisible = false, ClipToBounds = true };
@@ -144,12 +144,15 @@ namespace FrameX.Ui
         // ---------------------------------------------------------------- traffic lights
         private static Button Light(Color c, string glyph, string tip, RoutedEventHandler click, bool enabled = true)
         {
-            var b = new Button { Width = 13, Height = 13, Margin = new Thickness(0, 0, 8, 0), Cursor = Cursors.Hand, ToolTip = tip, Focusable = false, IsEnabled = enabled };
+            // วงกลมเห็น 14px แต่พื้นที่กด 24px (กดง่ายขึ้นโดยหน้าตาเหมือนเดิม)
+            var b = new Button { Width = 24, Height = 24, Margin = new Thickness(0, 0, 0, 0), Cursor = Cursors.Hand, ToolTip = tip, Focusable = false, IsEnabled = enabled };
             System.Windows.Automation.AutomationProperties.SetName(b, tip);
             var fill = S(enabled ? c.A : (byte)0x40, enabled ? c.R : (byte)255, enabled ? c.G : (byte)255, enabled ? c.B : (byte)255);
             var t = new ControlTemplate(typeof(Button));
             var grid = new FrameworkElementFactory(typeof(Grid));
+            grid.SetValue(Panel.BackgroundProperty, Brushes.Transparent);
             var el = new FrameworkElementFactory(typeof(Ellipse));
+            el.SetValue(FrameworkElement.WidthProperty, 14.0); el.SetValue(FrameworkElement.HeightProperty, 14.0);
             el.SetValue(Shape.FillProperty, fill); el.SetValue(Shape.StrokeProperty, S(0x50, 0, 0, 0)); el.SetValue(Shape.StrokeThicknessProperty, 0.5);
             var tx = new FrameworkElementFactory(typeof(TextBlock));
             tx.Name = "g";
@@ -208,7 +211,7 @@ namespace FrameX.Ui
             clipHost.Children.Add(Wallpaper());
 
             var bar = new Grid { Height = 44, Background = Brushes.Transparent, VerticalAlignment = VerticalAlignment.Top };
-            var lights = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(20, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
+            var lights = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
             lights.Children.Add(Light(Color.FromRgb(0xFF, 0x5F, 0x57), "×", "ปิด", (s, e) => w.Close()));
             lights.Children.Add(Light(Color.FromRgb(0xFE, 0xBC, 0x2E), "–", "ย่อ", (s, e) => w.WindowState = WindowState.Minimized, w.Owner == null));
             lights.Children.Add(Light(Color.FromRgb(0x28, 0xC8, 0x40), "+", "ขยาย", (s, e) => w.WindowState = w.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized, resizable));
@@ -223,7 +226,7 @@ namespace FrameX.Ui
             if (overlayTitle)
             {
                 clipHost.Children.Add(content);
-                bar.HorizontalAlignment = HorizontalAlignment.Left; bar.Width = 120;   // เฉพาะมุมซ้ายบน ไม่บังเนื้อหา
+                bar.HorizontalAlignment = HorizontalAlignment.Left; bar.Width = 104;   // เฉพาะมุมซ้ายบน ไม่บังเนื้อหา
                 bar.Children.Add(lights);
                 clipHost.Children.Add(bar);
             }

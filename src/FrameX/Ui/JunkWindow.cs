@@ -21,10 +21,10 @@ namespace FrameX.Ui
 
         public JunkWindow(Window owner)
         {
-            Dlg.Setup(this, owner, "เคลียร์ขยะ", 820, 780);
+            Dlg.Setup(this, owner, "ล้างขยะ", 820, 780);
             var dp = new DockPanel { Margin = new Thickness(22, 4, 22, 20) };
             var top = new StackPanel();
-            top.Children.Add(Dlg.Header("เคลียร์ขยะ", null));
+            top.Children.Add(Dlg.Header("ล้างขยะ", null));
             top.Children.Add(_sub);
             DockPanel.SetDock(top, Dock.Top); dp.Children.Add(top);
 
@@ -58,7 +58,7 @@ namespace FrameX.Ui
                     g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                     g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                    var cb = new CheckBox { IsChecked = c.Default, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+                    var cb = new CheckBox { IsChecked = c.Default, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0), Style = (Style)Theme.Dict["Tick"] };   // ติ๊ก = เลือก (ยังไม่ลบ)
                     System.Windows.Automation.AutomationProperties.SetName(cb, c.Name);
                     cb.Click += (s, e) => UpdateTotal();
                     Grid.SetColumn(cb, 0); g.Children.Add(cb);
@@ -122,7 +122,7 @@ namespace FrameX.Ui
             if (sel.Count == 0) return;
             long est = sel.Where(c => c.Bytes > 0).Sum(c => c.Bytes);
             string list = string.Join("\n", sel.Select(c => $"• {c.Name} — {Junk.Human(c.Bytes)}" + (c.Warn != null ? "  ⚠ " + c.Warn : "")));
-            if (ThaiBox.Show(this, $"ลบถาวร ~{Junk.Human(est)}?\n\n{list}\n\nกู้คืนไม่ได้ (ไฟล์ที่กำลังใช้อยู่จะถูกข้ามเอง)", Fmo.Brand, MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            if (ThaiBox.Show(this, $"ลบถาวร ~{Junk.Human(est)}?\n\n{list}\n\nกู้คืนไม่ได้ (ไฟล์ที่กำลังใช้อยู่จะถูกข้ามเอง)", Fmo.Brand, MessageBoxButton.YesNo, MessageBoxImage.Warning, $"ลบ {Junk.Human(est)}", "ยกเลิก", dangerous: true) != MessageBoxResult.Yes) return;
             SetBusy(true);
             long freed = 0;
             Task.Run(() => freed = Junk.Clean(sel, (c, got) => Dispatcher.BeginInvoke(new Action(() => { _ui[c.Id].size.Text = "✓ " + Junk.Human(got); _ui[c.Id].size.Foreground = Theme.Low; }))))

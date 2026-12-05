@@ -6,9 +6,13 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -20,10 +24,21 @@ namespace FrameX.Ui
 {
     public sealed class MainWindow : Window
     {
+        /// <summary>
+        /// 1 แถว = 1 tweak
+        ///   ติ๊ก (Tick) = รวมในชุดที่จะใช้ตอนกด ใช้ชุด (ยังไม่แก้เครื่อง) — preset / ติ๊กทั้งหมด เปลี่ยนแค่ตัวนี้
+        ///   สวิตช์ (Cb) = สถานะจริงของเครื่องเสมอ — กด = ใช้ / ย้อน ทันที
+        ///   งานครั้งเดียว (ล้าง cache ฯลฯ) ไม่มีสวิตช์ มีปุ่ม ทำเลย แทน · Game Booster ไม่มีทั้งคู่ (ติ๊ก = ทำตอนกด เร่งเกม)
+        /// </summary>
         private sealed class Row
         {
             public Tweak T; public JObj P; public bool En;
-            public Border Root; public CheckBox Cb; public TextBlock State; public System.Windows.Shapes.Ellipse Dot;
+            public string St = "…";
+            public Border Root, Pending; public CheckBox Tick, Cb; public Button Once; public TextBlock State; public System.Windows.Shapes.Ellipse Dot;
+            public bool Booster => T.Category == "Booster";
+            public bool OneShot => Drift.IsOneShot(T);
+            public bool HasSwitch => !OneShot;
+            public bool On => St == Engine.StOn || St == Engine.StPartial;
         }
 
         private readonly List<Row> _rows = new List<Row>();
@@ -32,24 +47,37 @@ namespace FrameX.Ui
         private string _cat = "All";
         private Row _sel;
         private string _preset = "Balanced";
-        private bool _busy, _suppress, _justChecked, _busyReadOnly;
+        private bool _busy, _suppress, _justChecked, _busyReadOnly, _cancellable;
         private volatile bool _cancel;
+        private string _busyMsg, _page = "list";
+        private int _errCount;
+        private volatile string _lastErr;
 
-        private StackPanel _list, _detail;
+        private StackPanel _list, _detail, _actLeft, _sideInfo;
         private ScrollViewer _detailScroll;
-        private ColumnDefinition _inspCol;
-        private Button _allBtn, _noneBtn;
+        private ColumnDefinition _inspCol, _sideCol;
+        private Button _allBtn, _noneBtn, _junk;
         private readonly List<TextBlock> _compactLabels = new List<TextBlock>();
+        private readonly List<TextBlock> _statBig = new List<TextBlock>();
+        private readonly List<Tuple<StackPanel, TextBlock>> _riskCols = new List<Tuple<StackPanel, TextBlock>>();
         private UIElement _logView;
-        private RadioButton _tabDetail, _tabLog;
+        private RadioButton _tabDetail, _tabLog, _navTools, _navAll;
+        private Border _logDot;
         private TextBlock _status, _presetDesc, _title;
         private TextBlock _stApplied, _stAppliedSub, _stSel, _stSelSub, _stPreset, _stPresetSub;
         private Border _stBar;
         private LogView _logBox;
         private Button _apply, _tools, _check, _restore, _boost;
         private CheckBox _dry, _rp;
+        private BusyView _busyBar, _busyFloat;
+        private Border _busyFloatHost;
+        private Notice _notice;
+        private ToolsPage _toolsPage;
         private readonly ConcurrentQueue<Tuple<string, LogLevel>> _logQ = new ConcurrentQueue<Tuple<string, LogLevel>>();
         private DispatcherTimer _logTimer;
+
+        /// <summary>หน้าต่างย่อย (สุขภาพเครื่อง / Power plan / กู้คืน ฯลฯ) ใช้ปิดปุ่มของตัวเองระหว่างหน้าหลักทำงาน — (กำลังทำ, ข้อความ)</summary>
+        public event Action<bool, string> BusyChanged;
 
         private static string SettingsFile => Path.Combine(Fmo.Root, "config", "settings.json");
 
@@ -63,7 +91,7 @@ namespace FrameX.Ui
         {
             Theme.Apply(this);
             Title = "FrameX";
-            Width = 1380; Height = 880; MinWidth = 1240; MinHeight = 720;
+            Width = 1380; Height = 880;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             FontSize = 13;
             try { Icon = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(System.Drawing.Icon.ExtractAssociatedIcon(Fmo.ExePath).Handle, Int32Rect.Empty, System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions()); } catch { }
@@ -72,17 +100,29 @@ namespace FrameX.Ui
             LoadSettings();
             foreach (var t in Catalog.All) _rows.Add(new Row { T = t, P = Engine.MergeParams(t, null) });
             Glass.Chrome(this, Build(), null, resizable: true, overlayTitle: true);
-            Fmo.LogSink = (line, lv) => _logQ.Enqueue(Tuple.Create(line, lv));
+            FitToScreen();
+            Fmo.LogSink = (line, lv) =>
+            {
+                if (lv == LogLevel.ERR) { Interlocked.Increment(ref _errCount); _lastErr = line; }
+                _logQ.Enqueue(Tuple.Create(line, lv));
+            };
             // ปั๊ม log ลง UI ไม่เกินทุก 60ms (ไม่ BeginInvoke ทีละบรรทัด)
             _logTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(60), DispatcherPriority.Background, (s, e) => FlushLog(), Dispatcher);
             _logTimer.Start();
             Closing += OnClosing;
             SizeChanged += (s, e) => { Responsive(); UpdateCounts(); };
+            StateChanged += (s, e) => Responsive();
             Closed += (s, e) => { Fmo.LogSink = null; _logTimer.Stop(); _pcPage?.HidePage(); try { _overlay?.Close(); } catch { } _overlay = null; };
+            // Ctrl+F = ไปหน้าเครื่องมือแล้วค้นหา
+            PreviewKeyDown += (s, e) =>
+            {
+                if (e.Key == Key.F && (Keyboard.Modifiers & ModifierKeys.Control) != 0) { _navTools.IsChecked = true; _toolsPage.FocusSearch(); e.Handled = true; }
+            };
             Loaded += (s, e) =>
             {
                 // โหลดชุดค่า/ตัวเลือกที่ใช้ล่าสุด (ไม่งั้นทุกครั้งที่เปิดจะกลับเป็น สมดุล)
                 if (!LoadLast()) LoadPreset("Balanced");
+                Responsive();
                 StaggerRows();
                 Select(_rows[0]);
                 Fmo.Log($"พร้อมใช้งาน | {Fmo.Win.OSName} {Fmo.Win.Display} build {Fmo.Win.Build} | log: {Fmo.LogFile}", LogLevel.OK);
@@ -90,22 +130,35 @@ namespace FrameX.Ui
                 if (Fmo.UserMismatch()) Fmo.Log($"โปรแกรมรันด้วยบัญชี {Fmo.CurrentUser()} ไม่ใช่บัญชีที่ log on อยู่ — ค่า HKCU/FiveM จะไปลงบัญชีนั้น", LogLevel.WARN);
                 CheckStatus(() => CheckDrift(quietIfNone: true));
                 if (OverlayEnabled) try { _overlay = new OverlayWindow(); _overlay.Begin(); } catch { _overlay = null; }
-                // ตรวจอัปเดตเงียบ ๆ วันละครั้ง (เฉพาะเมื่อผู้ใช้ตั้งแหล่งอัปเดตไว้) — ไม่เด้งหน้าต่าง แค่ขึ้นในเมนู
+                // ตรวจอัปเดตเงียบ ๆ วันละครั้ง (เฉพาะเมื่อผู้ใช้ตั้งแหล่งอัปเดตไว้) — ไม่เด้งหน้าต่าง แค่ขึ้นในหน้าเครื่องมือ
                 if (Fmo.IsInstalledCopy && Updater.DueForCheck())
                     Task.Run(() =>
                     {
                         try
                         {
                             var info = Updater.Check();
-                            if (info.Newer) Dispatcher.BeginInvoke(new Action(() => { _update = info; Fmo.Log($"มีเวอร์ชันใหม่ {info.Version} — กดที่เมนู เครื่องมือ > อัปเดต (อัปเดตตอนไม่ได้เปิดเกม)", LogLevel.OK); }));
+                            if (info.Newer) Dispatcher.BeginInvoke(new Action(() => { _update = info; Notify($"มีเวอร์ชันใหม่ {info.Version} — อัปเดตได้ที่หน้า เครื่องมือ (ตอนไม่ได้เปิดเกม)", LogLevel.INFO, "ไปที่เครื่องมือ", () => _navTools.IsChecked = true, 10); }));
                         }
                         catch { }
                     });
             };
         }
 
+        /// <summary>
+        /// หน้าต่างต้องไม่ใหญ่กว่าจอ: โน้ตบุ๊ก 1080p ที่สเกล 125% / 150% มีพื้นที่แค่ ~1536×816 / ~1280×672
+        /// (Width/Height ตอนนี้รวมขอบเงาของ Glass.Chrome แล้ว)
+        /// </summary>
+        private void FitToScreen()
+        {
+            var wa = SystemParameters.WorkArea;
+            MinWidth = Math.Min(1168, wa.Width);
+            MinHeight = Math.Min(668, wa.Height);
+            if (Width > wa.Width) Width = wa.Width;
+            if (Height > wa.Height) Height = wa.Height;
+        }
+
         private Updater.Info _update;
-        private static readonly SolidColorBrush BadgeOn = Theme.B("#FFB0B0");
+        private static readonly SolidColorBrush BadgeOn = Theme.B("#8EF0A8");
 
         // ---------------------------------------------------------------- overlay มุมจอ
         private OverlayWindow _overlay;
@@ -121,8 +174,8 @@ namespace FrameX.Ui
             try { Json.WriteFile(OverlayFile, new JObj { ["Enabled"] = on }); } catch { }
             if (on && _overlay == null) { _overlay = new OverlayWindow(); _overlay.Begin(); }
             if (!on && _overlay != null) { _overlay.Close(); _overlay = null; }
-            if (on) Fmo.Log("เปิดแถบ FPS มุมจอแล้ว — ขึ้นเองเมื่อเปิด FiveM (เห็นเฉพาะโหมด Windowed Borderless) · โปรแกรมนี้ต้องเปิดค้างไว้" + (FrameMeter.Available ? "" : " · ตัวเลข FPS ต้องดาวน์โหลด PresentMon ก่อน (เมนูเดียวกัน)"), LogLevel.OK);
-            else Fmo.Log("ปิดแถบ FPS มุมจอแล้ว", LogLevel.OK);
+            if (on) Notify("เปิดแถบ FPS มุมจอแล้ว — ขึ้นเองเมื่อเปิด FiveM (เห็นเฉพาะโหมด Windowed Borderless) · FrameX ต้องเปิดค้างไว้" + (FrameMeter.Available ? "" : " · ตัวเลข FPS ต้องดาวน์โหลด PresentMon ก่อน (การ์ดถัดไป)"), LogLevel.OK);
+            else Notify("ปิดแถบ FPS มุมจอแล้ว", LogLevel.OK);
         }
 
         // ================================================================ layout
@@ -134,7 +187,8 @@ namespace FrameX.Ui
         private UIElement Build()
         {
             var root = new Grid();
-            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(258) });
+            _sideCol = new ColumnDefinition { Width = new GridLength(258) };
+            root.ColumnDefinitions.Add(_sideCol);
             root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             _inspCol = new ColumnDefinition { Width = new GridLength(392) };
             root.ColumnDefinitions.Add(_inspCol);
@@ -144,21 +198,23 @@ namespace FrameX.Ui
             // โลโก้ FrameX (มีคำว่า FIVEM OPTIMIZE อยู่ในรูปแล้ว)
             var brand = new Image { Source = Theme.Logo, Stretch = Stretch.Uniform, Margin = new Thickness(12, 40, 12, 14), HorizontalAlignment = HorizontalAlignment.Left, MaxHeight = 74 };
             RenderOptions.SetBitmapScalingMode(brand, BitmapScalingMode.HighQuality);
-            System.Windows.Automation.AutomationProperties.SetName(brand, Fmo.Brand);
+            AutomationProperties.SetName(brand, Fmo.Brand);
             DockPanel.SetDock(brand, Dock.Top); side.Children.Add(brand);
 
-            var info = new StackPanel { Margin = new Thickness(18, 10, 18, 18) };
-            info.Children.Add(T($"{Fmo.Win.OSName} {Fmo.Win.Display}", 12, Theme.Text, FontWeights.SemiBold));
-            info.Children.Add(T($"build {Fmo.Win.Build} · RAM {Fmo.Win.RamGB} GB{(Fmo.Win.IsLaptop ? " · โน้ตบุ๊ก" : "")}", 11.5, Theme.Muted));
-            info.Children.Add(T(string.IsNullOrEmpty(Fmo.Win.Cpu) ? "" : Fmo.Win.Cpu.Replace("(R)", "").Replace("(TM)", ""), 11.5, Theme.Muted));
-            DockPanel.SetDock(info, Dock.Bottom); side.Children.Add(info);
+            _sideInfo = new StackPanel { Margin = new Thickness(18, 10, 18, 18) };
+            _sideInfo.Children.Add(T($"{Fmo.Win.OSName} {Fmo.Win.Display}", 12, Theme.Text, FontWeights.SemiBold));
+            _sideInfo.Children.Add(T($"build {Fmo.Win.Build} · RAM {Fmo.Win.RamGB} GB{(Fmo.Win.IsLaptop ? " · โน้ตบุ๊ก" : "")}", 12, Theme.Muted));
+            _sideInfo.Children.Add(T(string.IsNullOrEmpty(Fmo.Win.Cpu) ? "" : Fmo.Win.Cpu.Replace("(R)", "").Replace("(TM)", ""), 12, Theme.Muted));
+            DockPanel.SetDock(_sideInfo, Dock.Bottom); side.Children.Add(_sideInfo);
 
             var nav = new StackPanel();
-            nav.Children.Add(T("ภาพรวม", 11, Theme.Muted, FontWeights.SemiBold, new Thickness(22, 0, 0, 6)));
-            nav.Children.Add(PcSideItem());
+            nav.Children.Add(T("ภาพรวม", 12, Theme.Muted, FontWeights.SemiBold, new Thickness(22, 0, 0, 6)));
+            nav.Children.Add(PageSideItem("PC", "", "ข้อมูลเครื่อง", "สเปกและสถานะของเครื่อง (ดูอย่างเดียว)"));
+            nav.Children.Add(_navTools = PageSideItem("Tools", "", "เครื่องมือ", "ตรวจ วัดผล ล้างไฟล์ จัดการ FiveM และ backup (Ctrl+F ค้นหา)"));
+            nav.Children.Add(WindowSideItem("", "ประวัติ FPS", "FPS จากการเล่นจริง แยกเซิร์ฟ / ก่อน-หลังเปลี่ยน driver หรือ tweak", ShowFpsHistory, null));
             nav.Children.Add(PowerSideItem());
-            nav.Children.Add(T("หมวด", 11, Theme.Muted, FontWeights.SemiBold, new Thickness(22, 14, 0, 6)));
-            nav.Children.Add(SideItem("All", "ทั้งหมด"));
+            nav.Children.Add(T("หมวด", 12, Theme.Muted, FontWeights.SemiBold, new Thickness(22, 14, 0, 6)));
+            nav.Children.Add(_navAll = SideItem("All", "ทั้งหมด"));
             foreach (var c in Engine.Categories) nav.Children.Add(SideItem(c.Key, (string)c.Value));
             side.Children.Add(new ScrollViewer { Content = nav, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
             var sideSurface = Glass.Surface(side, new Thickness(10, 10, 4, 10), new Thickness(0), 20, shadow: true, fill: 0x0C);
@@ -167,18 +223,19 @@ namespace FrameX.Ui
             // ---------------- main column
             var main = new DockPanel { Margin = new Thickness(18, 14, 10, 12) };
             var head = new DockPanel { Margin = new Thickness(6, 8, 4, 14), Background = Brushes.Transparent, Tag = "drag" };
-            _tools = new Button { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(14, 8, 16, 8) };
+            _tools = new Button { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(14, 8, 16, 8), ToolTip = "ไปหน้าเครื่องมือ (Ctrl+F)" };
             var toolsContent = new StackPanel { Orientation = Orientation.Horizontal };
-            toolsContent.Children.Add(Glass.Icon("", 13, Theme.Text)); var toolsLbl = T("เครื่องมือ", 13, Theme.Text, null, new Thickness(8, 0, 0, 0)); toolsContent.Children.Add(toolsLbl); _compactLabels.Add(toolsLbl);
+            toolsContent.Children.Add(Glass.Icon("", 13, Theme.Text)); var toolsLbl = T("เครื่องมือ", 13, Theme.Text, null, new Thickness(8, 0, 0, 0)); toolsContent.Children.Add(toolsLbl);   // ป้าย "เครื่องมือ" แสดงเสมอ (ไอคอน ⋯ อย่างเดียวเดายาก)
             _tools.Content = toolsContent;
-            System.Windows.Automation.AutomationProperties.SetName(_tools, "เครื่องมือ ▾");
-            _tools.Click += (s, e) => Guard(() => Theme.ShowMenu(ToolsMenu(), _tools, alignRightBelow: true));
+            AutomationProperties.SetName(_tools, "เครื่องมือ");
+            _tools.Click += (s, e) => _navTools.IsChecked = true;
             DockPanel.SetDock(_tools, Dock.Right); head.Children.Add(_tools);
 
             var tabs = new StackPanel { Orientation = Orientation.Horizontal };
             foreach (var (key, label) in new[] { ("Safe", "ปลอดภัย"), ("Balanced", "สมดุล"), ("Extreme", "สุดขีด") })
             {
-                var rb = new RadioButton { Content = label, Style = (Style)Theme.Dict["Tab"], GroupName = "preset", Tag = key, MinWidth = 78 };
+                var rb = new RadioButton { Content = label, Style = (Style)Theme.Dict["Tab"], GroupName = "preset", Tag = key, MinWidth = 78, ToolTip = $"ติ๊กรายการของชุด {label} ให้ — ยังไม่แก้เครื่อง จนกว่าจะกด ใช้ชุด" };
+                AutomationProperties.SetName(rb, "ชุด " + label);
                 // Click = คลิกซ้ำโหลดใหม่ได้ / Checked = เลือกด้วยคีย์บอร์ดหรือ UI Automation (ไม่มี Click)
                 rb.Checked += (s, e) =>
                 {
@@ -212,8 +269,9 @@ namespace FrameX.Ui
                 ((TextBlock)top.Children[1]).VerticalAlignment = VerticalAlignment.Center;
                 sp.Children.Add(top);
                 big = new TextBlock { FontFamily = Display, FontSize = 30, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+                _statBig.Add(big);
                 sp.Children.Add(big);
-                sub = T("", 12, Theme.Muted, null, new Thickness(0, 2, 0, 0));
+                sub = T("", 12.5, Theme.Muted, null, new Thickness(0, 2, 0, 0));
                 sp.Children.Add(sub);
                 if (bar != null)
                 {
@@ -227,67 +285,98 @@ namespace FrameX.Ui
             }
             _stBar = new Border { Height = 6, CornerRadius = new CornerRadius(3), HorizontalAlignment = HorizontalAlignment.Left, Width = 0, Margin = new Thickness(0, 10, 0, 0), Background = new LinearGradientBrush(Color.FromRgb(0x30, 0xD1, 0x58), Color.FromRgb(0x64, 0xD2, 0xFF), 0) };
             stats.Children.Add(Stat(0, "ใช้กับเครื่องแล้ว", "", Color.FromRgb(0x30, 0xD1, 0x58), out _stApplied, out _stAppliedSub, _stBar));
-            stats.Children.Add(Stat(1, "เลือกไว้จะปรับ", "", Color.FromRgb(0xFF, 0x3B, 0x3B), out _stSel, out _stSelSub));
-            stats.Children.Add(Stat(2, "ชุดค่า", "", Color.FromRgb(0x64, 0xD2, 0xFF), out _stPreset, out _stPresetSub));
+            stats.Children.Add(Stat(1, "ติ๊กไว้ รอใช้", "", Color.FromRgb(0xFF, 0x3B, 0x3B), out _stSel, out _stSelSub));
+            stats.Children.Add(Stat(2, "ชุดที่ติ๊กไว้", "", Color.FromRgb(0x64, 0xD2, 0xFF), out _stPreset, out _stPresetSub));
             DockPanel.SetDock(stats, Dock.Top); main.Children.Add(stats);
 
-            // แถบปุ่มลอยด้านล่าง
-            var actions = new DockPanel { LastChildFill = false };
-            _dry = new CheckBox { Content = "จำลอง", Margin = new Thickness(0, 0, 16, 0), ToolTip = "จำลอง — แสดงว่าจะเปลี่ยนอะไร โดยไม่แก้ไขจริง" };
+            // แถบปุ่มลอยด้านล่าง (ระหว่างทำงาน ซ้ายมือเปลี่ยนเป็นแถบความคืบหน้า + ปุ่ม หยุด)
+            var actions = new DockPanel { LastChildFill = true };
+            _dry = new CheckBox { Content = "จำลอง", Margin = new Thickness(0, 0, 12, 0), ToolTip = "จำลอง — ทุกปุ่มและสวิตช์แค่บอกว่าจะเปลี่ยนอะไร (ดูในแท็บ บันทึก) โดยไม่แก้เครื่อง" };
             _dry.Click += (s, e) => UpdateCounts();
-            _rp = new CheckBox { Content = "Restore Point", IsChecked = true, ToolTip = "สร้าง System Restore Point ก่อนปรับแต่ง" };
-            actions.Children.Add(_dry); actions.Children.Add(_rp);
-            Button IconBtn(string glyph, string text)
+            _rp = new CheckBox { Content = "Restore Point", IsChecked = true, ToolTip = "สร้าง System Restore Point ก่อนกด ใช้ชุด\n(สวิตช์รายตัวไม่สร้าง — แต่ทุกการเปลี่ยนมี backup ย้อนได้ที่ปุ่ม กู้คืน)" };
+            _rp.Click += (s, e) => SaveLast();
+            _actLeft = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            _actLeft.Children.Add(_dry); _actLeft.Children.Add(_rp);
+            Button IconBtn(string glyph, string text, string tip)
             {
                 var c = new StackPanel { Orientation = Orientation.Horizontal };
                 c.Children.Add(Glass.Icon(glyph, 13, Theme.Text)); var lbl = T(text, 13, Theme.Text, null, new Thickness(7, 0, 0, 0)); c.Children.Add(lbl); _compactLabels.Add(lbl);
-                var b = new Button { Content = c, Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(12, 8, 14, 8) };
-                System.Windows.Automation.AutomationProperties.SetName(b, text);
+                var b = new Button { Content = c, Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(12, 8, 14, 8), Tag = tip };
+                AutomationProperties.SetName(b, text);
+                AutomationProperties.SetHelpText(b, tip);
                 return b;
             }
-            _apply = new Button { Content = "ปรับแต่ง", Style = (Style)Theme.Dict["AccentButton"], FontSize = 15, Padding = new Thickness(34, 11, 34, 11), Margin = new Thickness(12, 0, 0, 0), MinWidth = 150 };
+            _apply = new Button { Content = "ใช้ชุด", Style = (Style)Theme.Dict["AccentButton"], FontSize = 15, Padding = new Thickness(28, 11, 28, 11), Margin = new Thickness(12, 0, 0, 0), MinWidth = 150, ToolTip = "ใช้รายการที่ติ๊กไว้และยังไม่ได้ใช้กับเครื่อง" };
             _apply.Click += (s, e) => Guard(DoApply);
-            _boost = IconBtn("", "เร่งเกม");
-            _restore = IconBtn("", "กู้คืน");
-            _restore.ToolTip = "กู้คืนจาก backup ล่าสุด (ย้อนการปรับแต่งครั้งล่าสุด)";
-            _check = IconBtn("", "ตรวจสถานะ");
+            _boost = IconBtn("", "เร่งเกม", "Game Booster: ทำรายการที่ติ๊กไว้ในหมวด Game Booster (ล้าง RAM / ปิดโปรแกรมเบื้องหลัง / priority) — กดก่อนเล่น");
+            _restore = IconBtn("", "กู้คืน", "กู้คืน / ย้อนการปรับแต่ง — เลือกครั้งที่ต้องการย้อน หรือย้อนทั้งหมดกลับเป็นค่าก่อนใช้ FrameX");
+            _check = IconBtn("", "ตรวจสถานะ", "อ่านสถานะจริงของทุกรายการจากเครื่องใหม่");
             _check.Click += (s, e) => Guard(CheckStatus);
-            _restore.Click += (s, e) => Guard(() => RestoreFile("latest"));
+            _restore.Click += (s, e) => Guard(ShowRestore);
             _boost.Click += (s, e) => Guard(DoBoost);
-            var junkBtn = IconBtn("", "ล้างขยะ");   // ไอคอนถังขยะ — เปิดหน้าสแกน/เลือกก่อนลบเสมอ
-            junkBtn.ToolTip = "สแกนขยะ (cache FiveM, build เก่า, Temp, Windows Update ฯลฯ) แล้วเลือกเองว่าจะลบอะไร";
-            junkBtn.Click += (s, e) => Guard(() => new JunkWindow(this).ShowDialog());
-            foreach (var b in new[] { _apply, _boost, junkBtn, _restore }) { DockPanel.SetDock(b, Dock.Right); actions.Children.Add(b); }
+            _junk = IconBtn("", "ล้างขยะ", "สแกนขยะ (cache FiveM, build เก่า, Temp, Windows Update ฯลฯ) แล้วเลือกเองว่าจะลบอะไร");
+            _junk.Click += (s, e) => Guard(() => new JunkWindow(this).ShowDialog());
+            foreach (var b in new[] { _apply, _boost, _junk, _restore }) { DockPanel.SetDock(b, Dock.Right); actions.Children.Add(b); }
+            _busyBar = new BusyView { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 8, 0) };
+            _busyBar.StopClicked += RequestStop;
+            var left = new Grid();
+            left.Children.Add(_actLeft); left.Children.Add(_busyBar);
+            actions.Children.Add(left);
             _check.Padding = new Thickness(12, 5, 14, 5); _check.Margin = new Thickness(6, 0, 0, 0);
             var actionBar = Glass.Surface(actions, new Thickness(0, 12, 0, 0), new Thickness(18, 10, 10, 10), 30, shadow: true, fill: 0x10);
             DockPanel.SetDock(actionBar, Dock.Bottom); main.Children.Add(actionBar);
 
             // รายการ
             var listHead = new DockPanel { Margin = new Thickness(4, 0, 4, 8) };
-            var allBtn = _allBtn = new Button { Content = "เลือกทั้งหมด", Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(6, 0, 0, 0), FontSize = 12 };
-            var noneBtn = _noneBtn = new Button { Content = "ไม่เลือก", Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(6, 0, 0, 0), FontSize = 12 };
+            var allBtn = _allBtn = new Button { Content = "ติ๊กทั้งหมด", Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(6, 0, 0, 0), FontSize = 12.5, ToolTip = "ติ๊กทุกรายการในหมวดนี้ (ยกเว้นความเสี่ยงสูง) — ยังไม่แก้เครื่อง" };
+            var noneBtn = _noneBtn = new Button { Content = "เอาติ๊กออก", Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(6, 0, 0, 0), FontSize = 12.5, ToolTip = "เอาติ๊กออกทุกรายการในหมวดนี้ — ไม่ย้อนสิ่งที่ใช้กับเครื่องไปแล้ว" };
             allBtn.Click += (s, e) => Guard(() => SelectVisible(true));
             noneBtn.Click += (s, e) => Guard(() => SelectVisible(false));
             DockPanel.SetDock(noneBtn, Dock.Right); DockPanel.SetDock(allBtn, Dock.Right); DockPanel.SetDock(_check, Dock.Right);
             listHead.Children.Add(noneBtn); listHead.Children.Add(allBtn); listHead.Children.Add(_check);
-            _status = new TextBlock { Foreground = Theme.Muted, VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5 };
-            listHead.Children.Add(_status);
+            var stl = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            _status = new TextBlock { Foreground = Theme.Text, FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis };
+            var legend = new TextBlock { Foreground = Theme.Muted, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };
+            legend.Inlines.Add(new Run("☑ ติ๊ก") { FontWeight = FontWeights.SemiBold });
+            legend.Inlines.Add(new Run(" = รวมในชุด (ยังไม่แก้เครื่อง)   ·   "));
+            legend.Inlines.Add(new Run("สวิตช์") { FontWeight = FontWeights.SemiBold });
+            legend.Inlines.Add(new Run(" = เปิด/ปิดในเครื่องทันที"));
+            stl.Children.Add(_status); stl.Children.Add(legend);
+            listHead.Children.Add(stl);
             DockPanel.SetDock(listHead, Dock.Top); main.Children.Add(listHead);
             _list = new StackPanel { Margin = new Thickness(0, 0, 6, 4) };
             foreach (var r in _rows) _list.Children.Add(BuildRow(r));
             main.Children.Add(new ScrollViewer { Content = _list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-            // คอลัมน์กลาง: รายการ tweak (main) หรือหน้า "ข้อมูลเครื่อง" สลับกันแสดง
+            // คอลัมน์กลาง: รายการ tweak (main) / หน้า "ข้อมูลเครื่อง" / หน้า "เครื่องมือ" สลับกันแสดง
             _mainCol = main;
             _pcPage = new PcPage { Visibility = Visibility.Collapsed };
+            _toolsPage = new ToolsPage(ToolGroups) { Visibility = Visibility.Collapsed };
             var center = new Grid();
-            center.Children.Add(main); center.Children.Add(_pcPage);
+            center.Children.Add(main); center.Children.Add(_pcPage); center.Children.Add(_toolsPage);
+            // ความคืบหน้าแบบลอย (หน้าข้อมูลเครื่อง/เครื่องมือไม่มีแถบปุ่มล่าง)
+            _busyFloat = new BusyView();
+            _busyFloat.StopClicked += RequestStop;
+            _busyFloatHost = Glass.Card(_busyFloat, new Thickness(18, 0, 18, 20), 18, 0x30);
+            _busyFloatHost.Padding = new Thickness(16, 10, 12, 10); _busyFloatHost.VerticalAlignment = VerticalAlignment.Bottom; _busyFloatHost.HorizontalAlignment = HorizontalAlignment.Center;
+            _busyFloatHost.MinWidth = 420; _busyFloatHost.MaxWidth = 640; _busyFloatHost.Visibility = Visibility.Collapsed;
+            _busyFloatHost.Background = new SolidColorBrush(Color.FromArgb(0xF4, 0x1E, 0x20, 0x2B));   // ทึบ — ไม่ให้การ์ดด้านหลังโผล่ทะลุ
+            _busyFloatHost.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 22, ShadowDepth = 6, Direction = 270, Opacity = 0.55 };
+            center.Children.Add(_busyFloatHost);
+            _notice = new Notice { Margin = new Thickness(18, 0, 18, 96) };
+            center.Children.Add(_notice);
             Grid.SetColumn(center, 1); root.Children.Add(center);
 
             // ---------------- inspector (รายละเอียด / บันทึก)
             var insp = new DockPanel();
             var itabs = new StackPanel { Orientation = Orientation.Horizontal };
             _tabDetail = new RadioButton { Content = "รายละเอียด", Style = (Style)Theme.Dict["Tab"], GroupName = "insp", IsChecked = true, MinWidth = 110 };
-            _tabLog = new RadioButton { Content = "บันทึก", Style = (Style)Theme.Dict["Tab"], GroupName = "insp", MinWidth = 110 };
+            var logHead = new StackPanel { Orientation = Orientation.Horizontal };
+            var logTxt = new TextBlock { Text = "บันทึก" };
+            logTxt.SetBinding(TextBlock.ForegroundProperty, new Binding("Foreground") { RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor, typeof(RadioButton), 1) });
+            _logDot = new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = Theme.Medium, Margin = new Thickness(7, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+            logHead.Children.Add(logTxt); logHead.Children.Add(_logDot);
+            _tabLog = new RadioButton { Content = logHead, Style = (Style)Theme.Dict["Tab"], GroupName = "insp", MinWidth = 110 };
+            AutomationProperties.SetName(_tabLog, "บันทึก");
             _tabDetail.Checked += (s, e) => ShowInspector(false);
             _tabLog.Checked += (s, e) => ShowInspector(true);
             itabs.Children.Add(_tabDetail); itabs.Children.Add(_tabLog);
@@ -327,18 +416,30 @@ namespace FrameX.Ui
             }
         }
 
-        /// <summary>จอแคบ: แผงขวาแคบลง และปุ่มในแถบล่าง/เครื่องมือเหลือแค่ไอคอน (ข้อความอยู่ใน tooltip)</summary>
+        /// <summary>
+        /// จอแคบ/เตี้ย: วัดจากพื้นที่เนื้อหาจริง (ไม่รวมขอบเงา 68px ของหน้าต่าง)
+        ///   &lt; 1352: แผงขวาแคบลง · &lt; 1312: ปุ่มเหลือไอคอน (ยกเว้นปุ่มหลัก) · &lt; 1250: sidebar แคบลง · เตี้ย: ตัวเลขการ์ดเล็กลง
+        /// </summary>
         private void Responsive()
         {
             if (_inspCol == null) return;
-            double w = ActualWidth;
-            _inspCol.Width = new GridLength(w < 1420 ? 330 : 392);
-            bool compact = w < 1380;
+            double pad = WindowState == WindowState.Maximized ? 14 : 68;
+            double w = ActualWidth - pad, h = ActualHeight - pad;
+            if (w <= 0) return;
+            _inspCol.Width = new GridLength(w < 1250 ? 300 : w < 1352 ? 330 : 392);
+            _sideCol.Width = new GridLength(w < 1250 ? 222 : 258);
+            bool compact = w < 1312;
             foreach (var l in _compactLabels)
             {
                 l.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-                if (l.Parent is FrameworkElement p && p.Parent is Button b) b.ToolTip = compact ? l.Text : null;
+                if (l.Parent is FrameworkElement p && p.Parent is Button b) b.ToolTip = compact ? l.Text + (b.Tag is string tip ? " — " + tip : "") : b.Tag as string ?? b.ToolTip;
             }
+            _apply.MinWidth = compact ? 120 : 150;
+            foreach (var rc in _riskCols) { rc.Item1.Width = compact ? 26 : 76; rc.Item2.Visibility = compact ? Visibility.Collapsed : Visibility.Visible; }
+            _apply.Padding = compact ? new Thickness(18, 11, 18, 11) : new Thickness(28, 11, 28, 11);
+            bool shortH = h < 760;
+            foreach (var t in _statBig) { t.FontSize = shortH ? 22 : 30; t.Margin = new Thickness(0, shortH ? 4 : 10, 0, 0); }
+            if (_sideInfo != null) _sideInfo.Visibility = h < 700 ? Visibility.Collapsed : Visibility.Visible;
         }
 
         private void ShowInspector(bool log)
@@ -346,39 +447,65 @@ namespace FrameX.Ui
             if (_detailScroll == null || _logView == null) return;
             _detailScroll.Visibility = log ? Visibility.Collapsed : Visibility.Visible;
             _logView.Visibility = log ? Visibility.Visible : Visibility.Collapsed;
-            if (log) _logBox.ScrollToEnd();
+            if (log) { _logBox.ScrollToEnd(); _logDot.Visibility = Visibility.Collapsed; }
             Anim.Enter(log ? _logView : _detailScroll, 0, 10, 0, 380);
         }
+
+        private void ShowLog() { if (_tabLog != null) _tabLog.IsChecked = true; }
 
         private PcPage _pcPage;
         private UIElement _mainCol;
 
-        /// <summary>เมนู "ข้อมูลเครื่อง" (กลุ่มเดียวกับหมวด — เลือกหมวดอื่นแล้วกลับไปหน้ารายการเอง)</summary>
-        private UIElement PcSideItem()
+        /// <summary>สลับคอลัมน์กลาง: list = รายการ tweak · pc = ข้อมูลเครื่อง · tools = เครื่องมือ</summary>
+        private void ShowPage(string page)
+        {
+            if (_pcPage == null || _toolsPage == null) return;
+            if (_page == "pc" && page != "pc") _pcPage.HidePage();
+            _page = page;
+            _mainCol.Visibility = page == "list" ? Visibility.Visible : Visibility.Collapsed;
+            _pcPage.Visibility = page == "pc" ? Visibility.Visible : Visibility.Collapsed;
+            _toolsPage.Visibility = page == "tools" ? Visibility.Visible : Visibility.Collapsed;
+            if (page == "pc") _pcPage.ShowPage();
+            if (page == "tools") _toolsPage.ShowPage();
+            _notice.Margin = new Thickness(18, 0, 18, page == "list" ? 96 : 24);
+            _busyFloatHost.Visibility = _busy && page != "list" ? Visibility.Visible : Visibility.Collapsed;
+            _notice.Hide();
+        }
+
+        /// <summary>รายการใน sidebar ที่เปิดหน้าในคอลัมน์กลาง (กลุ่มเดียวกับหมวด — เลือกหมวดแล้วกลับไปหน้ารายการเอง)</summary>
+        private RadioButton PageSideItem(string page, string glyph, string label, string tip)
         {
             var dp = new DockPanel();
-            var ic = Glass.Icon("", 14, Theme.Text);
+            var ic = Glass.Icon(glyph, 14, Theme.Text);
             ic.Width = 20; ic.Margin = new Thickness(0, 0, 10, 0);
             DockPanel.SetDock(ic, Dock.Left);
             dp.Children.Add(ic);
-            dp.Children.Add(new TextBlock { Text = "ข้อมูลเครื่อง", VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
-            var rb = new RadioButton { Content = dp, Style = (Style)Theme.Dict["SideItem"], GroupName = "cat", Tag = "PC", HorizontalContentAlignment = HorizontalAlignment.Stretch, ToolTip = "สเปกและสถานะของเครื่อง (ดูอย่างเดียว)" };
+            dp.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+            var rb = new RadioButton { Content = dp, Style = (Style)Theme.Dict["SideItem"], GroupName = "cat", Tag = page, HorizontalContentAlignment = HorizontalAlignment.Stretch, ToolTip = tip };
             ToolTipService.SetInitialShowDelay(rb, 600);
-            System.Windows.Automation.AutomationProperties.SetName(rb, "ข้อมูลเครื่อง");
-            rb.Checked += (s, e) =>
-            {
-                if (_pcPage == null) return;
-                _mainCol.Visibility = Visibility.Collapsed;
-                _pcPage.Visibility = Visibility.Visible;
-                _pcPage.ShowPage();
-            };
-            rb.Unchecked += (s, e) =>
-            {
-                if (_pcPage == null) return;
-                _pcPage.HidePage();
-                _pcPage.Visibility = Visibility.Collapsed;
-                _mainCol.Visibility = Visibility.Visible;
-            };
+            AutomationProperties.SetName(rb, label);
+            AutomationProperties.SetHelpText(rb, tip);
+            rb.Checked += (s, e) => ShowPage(page == "PC" ? "pc" : "tools");
+            return rb;
+        }
+
+        /// <summary>รายการใน sidebar ที่เปิดหน้าต่างแยก (ไม่ค้างสถานะถูกเลือก)</summary>
+        private RadioButton WindowSideItem(string glyph, string label, string tip, Action open, TextBlock sub)
+        {
+            var dp = new DockPanel();
+            var ic = Glass.Icon(glyph, 14, Theme.Text);
+            ic.Width = 20; ic.Margin = new Thickness(0, 0, 10, 0);
+            DockPanel.SetDock(ic, Dock.Left);
+            dp.Children.Add(ic);
+            var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            sp.Children.Add(new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis });
+            if (sub != null) sp.Children.Add(sub);
+            dp.Children.Add(sp);
+            var rb = new RadioButton { Content = dp, Style = (Style)Theme.Dict["SideItem"], GroupName = "win_" + label, HorizontalContentAlignment = HorizontalAlignment.Stretch, ToolTip = tip };
+            ToolTipService.SetInitialShowDelay(rb, 600);
+            AutomationProperties.SetName(rb, label);
+            AutomationProperties.SetHelpText(rb, tip);
+            rb.Click += (s, e) => { rb.IsChecked = false; Guard(open); };
             return rb;
         }
 
@@ -387,42 +514,31 @@ namespace FrameX.Ui
         /// <summary>เมนู Power plan ใน sidebar: เปิดหน้าเลือก plan (รวมชุด Atom) + แสดง plan ที่ใช้อยู่</summary>
         private UIElement PowerSideItem()
         {
-            var dp = new DockPanel();
-            var ic = Glass.Icon("", 14, Theme.Text);   // สายฟ้า
-            ic.Width = 20; ic.Margin = new Thickness(0, 0, 10, 0);
-            DockPanel.SetDock(ic, Dock.Left);
-            dp.Children.Add(ic);
-            var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            sp.Children.Add(new TextBlock { Text = "Power plan", TextTrimming = TextTrimming.CharacterEllipsis });
-            _planLabel = new TextBlock { Foreground = Theme.Muted, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis };
-            sp.Children.Add(_planLabel);
-            dp.Children.Add(sp);
-            // ไม่ใช่หน้าในหน้าต่างหลัก -> กดแล้วเปิดหน้าต่าง Power plan และไม่ค้างสถานะถูกเลือก
-            var rb = new RadioButton { Content = dp, Style = (Style)Theme.Dict["SideItem"], GroupName = "power", HorizontalContentAlignment = HorizontalAlignment.Stretch, ToolTip = "เลือก / เพิ่ม power plan (รวมชุด Atom 20 แบบ)" };
-            ToolTipService.SetInitialShowDelay(rb, 600);
-            System.Windows.Automation.AutomationProperties.SetName(rb, "Power plan");
-            rb.Click += (s, e) => { rb.IsChecked = false; Guard(ShowPower); };
+            _planLabel = new TextBlock { Foreground = Theme.Muted, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
+            var rb = WindowSideItem("", "Power plan", "เลือก / เพิ่ม power plan (รวมชุด Atom 20 แบบ)", ShowPower, _planLabel);
             // อัปเดตชื่อ plan ที่ใช้อยู่ทุกครั้งที่กลับมาที่หน้าต่างหลัก (เช่น หลังปิดหน้าต่าง Power plan)
             Activated += (s, e) => RefreshPlanLabel();
             RefreshPlanLabel();
             return rb;
         }
 
+        private string _curPlan;
+
         private void RefreshPlanLabel()
         {
-            System.Threading.Tasks.Task.Run(() =>
+            Task.Run(() =>
             {
                 string name;
                 try { name = PowerPlans.List().FirstOrDefault(x => x.Active)?.Name; } catch { name = null; }
-                Dispatcher.BeginInvoke(new Action(() => { if (_planLabel != null) _planLabel.Text = name == null ? "" : "ใช้อยู่: " + name; }));
+                Dispatcher.BeginInvoke(new Action(() => { _curPlan = name; if (_planLabel != null) _planLabel.Text = name == null ? "" : "ใช้อยู่: " + name; }));
             });
         }
 
-        private UIElement SideItem(string key, string label)
+        private RadioButton SideItem(string key, string label)
         {
             var dp = new DockPanel();
-            var badge = new TextBlock { Foreground = Theme.Muted, FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
-            var bb = new Border { Background = new SolidColorBrush(Color.FromArgb(0x1C, 255, 255, 255)), CornerRadius = new CornerRadius(9), Padding = new Thickness(7, 1, 7, 2), Child = badge };
+            var badge = new TextBlock { Foreground = Theme.Muted, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            var bb = new Border { Background = new SolidColorBrush(Color.FromArgb(0x1C, 255, 255, 255)), CornerRadius = new CornerRadius(9), Padding = new Thickness(7, 1, 7, 2), Child = badge, ToolTip = "ใช้กับเครื่องแล้ว / ทั้งหมดในหมวด" };
             DockPanel.SetDock(bb, Dock.Right);
             dp.Children.Add(bb);
             var ic = Glass.Icon(CatIcon.TryGetValue(key, out var g) ? g : "", 14, Theme.Text);
@@ -433,8 +549,8 @@ namespace FrameX.Ui
             _badges[key] = badge;
             var rb = new RadioButton { Content = dp, Style = (Style)Theme.Dict["SideItem"], GroupName = "cat", Tag = key, IsChecked = key == "All", HorizontalContentAlignment = HorizontalAlignment.Stretch, ToolTip = label };
             ToolTipService.SetInitialShowDelay(rb, 600);
-            System.Windows.Automation.AutomationProperties.SetName(rb, label);
-            rb.Checked += (s, e) => { _cat = (string)((RadioButton)s).Tag; ApplyFilter(); };
+            AutomationProperties.SetName(rb, label);
+            rb.Checked += (s, e) => { _cat = (string)((RadioButton)s).Tag; ShowPage("list"); ApplyFilter(); };
             return rb;
         }
 
@@ -444,15 +560,31 @@ namespace FrameX.Ui
             return first.Length > 110 ? first.Substring(0, 108) + "…" : first;
         }
 
-        private static readonly Brush RowFill = Glass.Dark(0x6A), RowFillHover = new LinearGradientBrush(Color.FromArgb(0x80, 0x34, 0x36, 0x46), Color.FromArgb(0x70, 0x1E, 0x20, 0x2A), 45), RowRim = Glass.Rim(0x60, 0x30);
-        private static readonly Brush RowSelFill = new LinearGradientBrush(Color.FromArgb(0x88, 0x4A, 0x32, 0x16), Color.FromArgb(0x70, 0x22, 0x1A, 0x14), 45);
+        private static readonly Brush RowFill = Glass.Dark(0x7A), RowFillHover = new LinearGradientBrush(Color.FromArgb(0x90, 0x34, 0x36, 0x46), Color.FromArgb(0x80, 0x1E, 0x20, 0x2A), 45), RowRim = Glass.Rim(0x60, 0x30);
+        // แถวที่เลือก: พื้นเทาสว่าง (ไม่ใช่แดง) ให้ตัวหนังสือสีแดง/เหลืองของความเสี่ยงยังอ่านชัด — ขอบแดงบอกว่าเลือกอยู่
+        private static readonly Brush RowSelFill = new LinearGradientBrush(Color.FromArgb(0xA8, 0x3A, 0x3C, 0x4C), Color.FromArgb(0x96, 0x26, 0x28, 0x34), 45);
 
         private UIElement BuildRow(Row r)
         {
             var g = new Grid();
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            bool supported = r.T.Supported(Fmo.Win);
+
+            // ติ๊ก = รวมในชุด (ไม่แก้เครื่อง)
+            r.Tick = new CheckBox { Style = (Style)Theme.Dict["Tick"], Tag = r, Margin = new Thickness(2, 0, 4, 0), IsEnabled = supported,
+                ToolTip = r.Booster ? "ติ๊ก = ทำตอนกด เร่งเกม" : r.OneShot ? "ติ๊ก = ทำตอนกด ใช้ชุด (งานครั้งเดียว)" : "ติ๊ก = รวมในชุด (ใช้ตอนกด ใช้ชุด) — ยังไม่แก้เครื่อง" };
+            AutomationProperties.SetName(r.Tick, (r.Booster ? "ทำตอนเร่งเกม: " : "รวมในชุด: ") + r.T.Name);
+            r.Tick.Click += (s, e) =>
+            {
+                var row = (Row)((CheckBox)s).Tag;
+                if (_busy) { row.Tick.IsChecked = row.En; return; }
+                row.En = row.Tick.IsChecked == true;
+                MarkCustom(); UpdateCounts();
+            };
+            Grid.SetColumn(r.Tick, 0); g.Children.Add(r.Tick);
 
             var rc = Theme.Risk(r.T.Risk);
             var bubble = new Border
@@ -461,82 +593,148 @@ namespace FrameX.Ui
                 Background = Glass.Fill(0x1C), BorderBrush = Glass.Rim(0xA0, 0x50), BorderThickness = new Thickness(1),
                 Child = Glass.Icon(CatIcon.TryGetValue(r.T.Category, out var gl) ? gl : "", 16, Theme.Text)
             };
-            Grid.SetColumn(bubble, 0); g.Children.Add(bubble);
+            Grid.SetColumn(bubble, 1); g.Children.Add(bubble);
 
             var txt = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            // ชื่อ + ป้าย อยู่ใน TextBlock เดียว -> ตัดเป็น "…" เมื่อยาวเกิน ไม่ล้นทับคอลัมน์สถานะ
-            var nameLine = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 12, 0) };
-            nameLine.Inlines.Add(new Run(r.T.Name));
-            Border Chip(string text, Brush fg) => new Border
+            // ชื่อ (ตัดเป็น "…" เมื่อยาว) + ป้ายต่อท้ายที่ไม่ถูกตัด — ป้ายอยู่นอก TextBlock จึงไม่ล้นทับคอลัมน์สถานะ
+            var nameLine = new TextBlock { Text = r.T.Name, FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+            Border Chip(string text, Brush fg, Color? bg = null) => new Border
             {
-                CornerRadius = new CornerRadius(8), Padding = new Thickness(7, 0, 7, 1), Margin = new Thickness(8, 0, 0, -2),
-                Background = new SolidColorBrush(Color.FromArgb(0x1C, 255, 255, 255)), Child = new TextBlock { Text = text, FontSize = 10.5, FontWeight = FontWeights.Normal, Foreground = fg }
+                CornerRadius = new CornerRadius(8), Padding = new Thickness(7, 0, 7, 1), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+                Background = new SolidColorBrush(bg ?? Color.FromArgb(0x1C, 255, 255, 255)), Child = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeights.Normal, Foreground = fg }
             };
-            if (r.T.Reboot) nameLine.Inlines.Add(new InlineUIContainer(Chip("รีสตาร์ท", Theme.Muted)) { BaselineAlignment = BaselineAlignment.Center });
-            if (r.T.OS != "All") nameLine.Inlines.Add(new InlineUIContainer(Chip("Win" + r.T.OS, Theme.Info)) { BaselineAlignment = BaselineAlignment.Center });
-            txt.Children.Add(nameLine);
-            txt.Children.Add(new TextBlock { Text = Summary(r.T.Desc), Foreground = Theme.Muted, FontSize = 12, Margin = new Thickness(0, 3, 12, 0), TextTrimming = TextTrimming.CharacterEllipsis });
-            Grid.SetColumn(txt, 1); g.Children.Add(txt);
+            var chips = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            if (r.T.Reboot) chips.Children.Add(Chip("รีสตาร์ท", Theme.Muted));
+            if (r.T.OS != "All") chips.Children.Add(Chip("Win" + r.T.OS, Theme.Info));
+            var nameRow = new StackPanel { Orientation = Orientation.Horizontal };
+            nameRow.Children.Add(nameLine); nameRow.Children.Add(chips);
+            txt.Children.Add(nameRow);
+            txt.SizeChanged += (s, e) =>
+            {
+                chips.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                nameLine.MaxWidth = Math.Max(40, e.NewSize.Width - 12 - chips.DesiredSize.Width);
+            };
+            txt.Children.Add(new TextBlock { Text = Summary(r.T.Desc), Foreground = Theme.Muted, FontSize = 12.5, Margin = new Thickness(0, 3, 12, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+            Grid.SetColumn(txt, 2); g.Children.Add(txt);
 
             var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            // สถานะ: จุดสี + ข้อความ
+            // สถานะในเครื่อง: จุดสี + ข้อความ (+ ป้าย "จะใช้" ใต้สถานะ เมื่อติ๊กไว้แต่ยังไม่ได้ใช้)
+            var stCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             var stp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             r.Dot = new System.Windows.Shapes.Ellipse { Width = 7, Height = 7, Fill = Theme.Muted, Margin = new Thickness(0, 1, 6, 0), VerticalAlignment = VerticalAlignment.Center };
-            r.State = new TextBlock { Text = "…", Foreground = Theme.Muted, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            r.State = new TextBlock { Text = "…", Foreground = Theme.Muted, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
             stp.Children.Add(r.Dot); stp.Children.Add(r.State);
-            right.Children.Add(new Border { Width = 92, Child = stp });
-            // ความเสี่ยง
-            var risk = new StackPanel { Orientation = Orientation.Horizontal, Width = 74, VerticalAlignment = VerticalAlignment.Center };
+            stCol.Children.Add(stp);
+            r.Pending = Chip(r.OneShot ? "จะทำ" : "จะใช้", Theme.B("#FFB0A8"), Color.FromArgb(0x40, 0xFF, 0x3B, 0x3B));
+            r.Pending.Margin = new Thickness(0, 3, 0, 0); r.Pending.HorizontalAlignment = HorizontalAlignment.Left;
+            r.Pending.Visibility = Visibility.Collapsed;
+            r.Pending.ToolTip = "ติ๊กไว้ — จะทำตอนกด ใช้ชุด";
+            stCol.Children.Add(r.Pending);
+            right.Children.Add(new Border { Width = 96, Child = stCol });
+            // ความเสี่ยง (จอแคบ: เหลือไอคอน + tooltip)
+            var risk = new StackPanel { Orientation = Orientation.Horizontal, Width = 76, VerticalAlignment = VerticalAlignment.Center, ToolTip = "ความเสี่ยง" + RiskTh(r.T.Risk), Background = Brushes.Transparent };
             risk.Children.Add(Glass.Icon(r.T.Risk == "Low" ? "" : "", 11, rc));
-            risk.Children.Add(new TextBlock { Text = "เสี่ยง" + RiskTh(r.T.Risk), Foreground = rc, FontSize = 12, Margin = new Thickness(5, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+            var riskLbl = new TextBlock { Text = "เสี่ยง" + RiskTh(r.T.Risk), Foreground = rc, FontSize = 12.5, Margin = new Thickness(5, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            risk.Children.Add(riskLbl);
+            _riskCols.Add(Tuple.Create(risk, riskLbl));
             right.Children.Add(risk);
-            r.Cb = new CheckBox { Tag = r, Margin = new Thickness(6, 0, 0, 0) };
-            System.Windows.Automation.AutomationProperties.SetName(r.Cb, r.T.Id);
-            // สวิตช์ = ใช้ / ย้อนรายการนี้ทันที (ไม่ต้องกด ปรับแต่ง)
-            r.Cb.Click += (s, e) =>
+            // สวิตช์ (สถานะจริง ทำทันที) / ปุ่ม ทำเลย (งานครั้งเดียว) / ไม่มี (Game Booster)
+            var act = new Border { Width = 72, Margin = new Thickness(4, 0, 0, 0) };
+            if (r.HasSwitch)
             {
-                var cb = (CheckBox)s;
-                var row = (Row)cb.Tag;
-                if (_busy) { cb.IsChecked = row.En; return; }
-                bool on = cb.IsChecked == true;
-                Guard(() => ToggleRow(row, on));
-            };
-            right.Children.Add(r.Cb);
-            Grid.SetColumn(right, 2); g.Children.Add(right);
+                r.Cb = new CheckBox { Tag = r, HorizontalAlignment = HorizontalAlignment.Right, IsEnabled = supported, ToolTip = supported ? "เปิด/ปิดในเครื่องทันที (มี backup — ย้อนได้)" : "ไม่รองรับเครื่องนี้" };
+                AutomationProperties.SetName(r.Cb, r.T.Name);
+                // สวิตช์ = ใช้ / ย้อนรายการนี้ทันที แล้วตั้งตามสถานะจริงหลังทำเสร็จ
+                r.Cb.Click += (s, e) =>
+                {
+                    var cb = (CheckBox)s;
+                    var row = (Row)cb.Tag;
+                    if (_busy) { cb.IsChecked = row.On; Notify("กำลังทำงานอยู่ — รอให้เสร็จก่อน", LogLevel.WARN, log: false); return; }
+                    bool on = cb.IsChecked == true;
+                    Guard(() => ToggleRow(row, on));
+                };
+                act.Child = r.Cb;
+            }
+            else if (!r.Booster)
+            {
+                r.Once = new Button { Content = "ทำเลย", Tag = r, Padding = new Thickness(12, 4, 12, 5), FontSize = 12.5, HorizontalAlignment = HorizontalAlignment.Right, IsEnabled = supported, ToolTip = "ทำรายการนี้ครั้งเดียวตอนนี้" };
+                AutomationProperties.SetName(r.Once, "ทำเลย: " + r.T.Name);
+                r.Once.Click += (s, e) => Guard(() => RunOnce((Row)((Button)s).Tag));
+                act.Child = r.Once;
+            }
+            right.Children.Add(act);
+            Grid.SetColumn(right, 3); g.Children.Add(right);
 
             r.Root = new Border
             {
                 Child = g, Tag = r, Background = RowFill, BorderBrush = RowRim, BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(18), Padding = new Thickness(12, 11, 16, 11), Margin = new Thickness(0, 0, 0, 8), Cursor = Cursors.Hand,
-                ToolTip = new ToolTip { Content = new TextBlock { Text = r.T.Desc, TextWrapping = TextWrapping.Wrap, MaxWidth = 520 } }
+                ToolTip = new ToolTip { Content = new TextBlock { Text = r.T.Desc, TextWrapping = TextWrapping.Wrap, MaxWidth = 520 } },
+                Focusable = true, FocusVisualStyle = (Style)Theme.Dict["FocusRow"]
             };
+            AutomationProperties.SetName(r.Root, r.T.Name);
             ToolTipService.SetInitialShowDelay(r.Root, 900);
-            if (!r.T.Supported(Fmo.Win)) g.Opacity = 0.45;   // ไม่รองรับเครื่องนี้ (จะถูกข้าม)
+            if (!supported) g.Opacity = 0.45;   // ไม่รองรับเครื่องนี้ (จะถูกข้าม)
             r.Root.MouseEnter += (s, e) => { var row = (Row)((Border)s).Tag; if (row != _sel) row.Root.Background = RowFillHover; };
             r.Root.MouseLeave += (s, e) => { var row = (Row)((Border)s).Tag; if (row != _sel) row.Root.Background = RowFill; };
-            r.Root.MouseLeftButtonUp += (s, e) => { if (!(e.OriginalSource is DependencyObject d && IsInCheckBox(d))) Select((Row)((Border)s).Tag); };
-            r.Root.MouseRightButtonUp += (s, e) =>
+            r.Root.MouseLeftButtonUp += (s, e) => { if (!(e.OriginalSource is DependencyObject d && IsInControl(d))) { var row = (Row)((Border)s).Tag; Select(row); row.Root.Focus(); } };
+            // คีย์บอร์ด: Tab มาที่แถว = ดูรายละเอียด · Enter = เลื่อนไปแผงรายละเอียด
+            r.Root.IsKeyboardFocusWithinChanged += (s, e) => { var row = (Row)((Border)s).Tag; if ((bool)e.NewValue && _sel != row) Select(row); };
+            r.Root.KeyDown += (s, e) =>
             {
-                var row = (Row)((Border)s).Tag;
-                Select(row);
-                if (_busy) return;
-                var m = NewMenu();
-                m.Items.Add(MI("ใช้เฉพาะรายการนี้", () => ApplySingle(row, false)));
-                m.Items.Add(MI("จำลองเฉพาะรายการนี้", () => ApplySingle(row, true)));
-                m.Items.Add(MI("ย้อนกลับรายการนี้ (ค่าก่อนใช้โปรแกรม)", () => RevertRow(row)));
-                m.Items.Add(MI("รีเซ็ตค่าที่ปรับเป็นค่าเริ่มต้น", () => { row.P = Engine.MergeParams(row.T, null); MarkCustom(); ShowDetail(row); }));
-                Theme.ShowMenu(m, (Border)s, alignRightBelow: false);
+                if (e.OriginalSource != s) return;
+                if (e.Key == Key.Enter) { _tabDetail.IsChecked = true; _detail.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)); e.Handled = true; }
+                if (e.Key == Key.Apps || (e.Key == Key.F10 && (Keyboard.Modifiers & ModifierKeys.Shift) != 0)) { RowMenu((Row)((Border)s).Tag, (Border)s, keyboard: true); e.Handled = true; }
             };
+            r.Root.MouseRightButtonUp += (s, e) => { var row = (Row)((Border)s).Tag; Select(row); RowMenu(row, (Border)s); };
             return r.Root;
         }
 
+        private void RowMenu(Row row, Border at, bool keyboard = false)
+        {
+            if (_busy) return;
+            var m = NewMenu();
+            if (!row.Booster) m.Items.Add(MI("จำลองรายการนี้ (ไม่แก้เครื่อง)", () => RunRow(row, true, true, showLog: true)));
+            if (row.HasSwitch && row.On && row.P.Count > 0) m.Items.Add(MI("ใช้ค่าที่ปรับใหม่กับเครื่อง", () => RunRow(row, true, _dry.IsChecked == true, showLog: false)));
+            m.Items.Add(MI(row.En ? "เอาติ๊กออก (ไม่รวมในชุด)" : "ติ๊ก (รวมในชุด)", () => { row.En = !row.En; row.Tick.IsChecked = row.En; MarkCustom(); UpdateCounts(); }));
+            if (row.P.Count > 0) m.Items.Add(MI("รีเซ็ตค่าที่ปรับเป็นค่าเริ่มต้น", () => { row.P = Engine.MergeParams(row.T, null); MarkCustom(); ShowDetail(row); }));
+            Theme.ShowMenu(m, at, alignRightBelow: keyboard);   // เปิดด้วยคีย์บอร์ด = วางใต้แถว (ไม่ใช่ตำแหน่งเมาส์)
+        }
+
+        /// <summary>สถานะจากการตรวจ -> ข้อความ/สี/สวิตช์ของแถว</summary>
         private void SetState(Row r, string st)
         {
-            r.State.Text = st;
-            Brush c = st == Engine.StOn ? Theme.Low : st == Engine.StPartial ? Theme.Medium : st == Engine.StNA ? new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)) : Theme.Muted;
-            r.State.Foreground = st == Engine.StOn ? Theme.Low : st == Engine.StPartial ? Theme.Medium : Theme.Muted;
+            r.St = st;
+            string shown = r.Booster ? "ตอนเร่งเกม" : r.OneShot ? "ครั้งเดียว" : st == Engine.StNone ? "ไม่ทราบ" : st;
+            r.State.Text = shown;
+            Brush c = r.OneShot ? Theme.Muted : st == Engine.StOn ? Theme.Low : st == Engine.StPartial ? Theme.Medium : st == Engine.StNA ? new SolidColorBrush(Color.FromArgb(0x50, 255, 255, 255)) : Theme.Muted;
+            r.State.Foreground = r.OneShot ? Theme.Muted : st == Engine.StOn ? Theme.Low : st == Engine.StPartial ? Theme.Medium : Theme.Muted;
             r.Dot.Fill = c;
+            r.State.ToolTip = r.OneShot ? (r.Booster ? "ทำตอนกด เร่งเกม (ถ้าติ๊กไว้)" : "งานครั้งเดียว — กด ทำเลย หรือติ๊กไว้ให้ทำตอนกด ใช้ชุด")
+                : !Drift.Trackable(r.T) && (st == Engine.StOn || st == Engine.StOff) ? "ตามที่ FrameX บันทึกไว้ (รายการนี้ตรวจจากเครื่องโดยตรงไม่ได้)" : null;
+            if (r.Cb != null)
+            {
+                r.Cb.IsChecked = r.On;
+                AutomationProperties.SetHelpText(r.Cb, $"ในเครื่อง: {shown} · ความเสี่ยง{RiskTh(r.T.Risk)} · {Summary(r.T.Desc)}");
+            }
+            UpdatePending(r);
         }
+
+        /// <summary>ติ๊กไว้แต่ยังไม่ได้ใช้กับเครื่อง = จะทำตอนกด ใช้ชุด</summary>
+        private static bool IsPending(Row r) => r.En && !r.Booster && r.T.Supported(Fmo.Win) && (r.OneShot || r.St != Engine.StOn);
+
+        private static void UpdatePending(Row r) { if (r.Pending != null) r.Pending.Visibility = IsPending(r) ? Visibility.Visible : Visibility.Collapsed; }
+
+        /// <summary>สถานะของ tweak สำหรับแสดง (รันใน background) — ตัวที่ตรวจจากเครื่องไม่ได้ ใช้บันทึกว่า FrameX ใช้แล้ว</summary>
+        private static string ComputeState(Tweak t, JObj p, HashSet<string> applied)
+        {
+            if (Drift.IsOneShot(t)) return Engine.StNone;
+            string st = Engine.State(t, p);
+            if (st == Engine.StNone && t.Supported(Fmo.Win) && Drift.Remembered(t)) st = applied != null && applied.Contains(t.Id) ? Engine.StOn : Engine.StOff;
+            return st;
+        }
+
+        private static HashSet<string> AppliedIds() { try { return Drift.AppliedIds(); } catch { return new HashSet<string>(); } }
 
         /// <summary>ตัวเลือกของ param ที่เป็นค่าตายตัว (ค่า -> ป้ายภาษาไทย)</summary>
         private static List<KeyValuePair<string, string>> Choices(string id, string key)
@@ -547,7 +745,7 @@ namespace FrameX.Ui
                 case "Profile": return Graphics.ProfileNames.Select(n => K(n, n == "Auto" ? "อัตโนมัติ" : n == "Custom" ? "กำหนดเอง" : n)).ToList();
                 case "Mode": return id == "sys.search" ? new List<KeyValuePair<string, string>> { K("demand", "Manual"), K("disabled", "ปิด") } : new List<KeyValuePair<string, string>> { K("disabled", "ปิด"), K("demand", "Manual") };
                 case "Priority": return new List<KeyValuePair<string, string>> { K("High", "สูง"), K("AboveNormal", "สูงกว่าปกติ"), K("Normal", "ปกติ"), K("None", "ไม่แตะ") };
-                case "Affinity": return new List<KeyValuePair<string, string>> { K("auto", "อัตโนมัติ"), K("ccd0", "CCD0"), K("ccd1", "CCD1"), K("nosmt", "ไม่ใช้ SMT"), K("off", "ไม่แตะ") };
+                case "Affinity": return new List<KeyValuePair<string, string>> { K("auto", "อัตโนมัติ"), K("pcores", "P-core"), K("ccd0", "CCD0"), K("ccd1", "CCD1"), K("nosmt", "ไม่ใช้ SMT"), K("off", "ไม่แตะ") };
                 case "DayOfWeek": return new List<KeyValuePair<string, string>> { K("Monday", "จ."), K("Tuesday", "อ."), K("Wednesday", "พ."), K("Thursday", "พฤ."), K("Friday", "ศ."), K("Saturday", "ส."), K("Sunday", "อา.") };
                 case "SchedulingCategory": case "SFIOPriority": return new List<KeyValuePair<string, string>> { K("High", "High"), K("Medium", "Medium"), K("Low", "Low") };
                 default: return null;
@@ -559,9 +757,10 @@ namespace FrameX.Ui
         private static readonly Dictionary<string, string> PresetTh = new Dictionary<string, string> { ["Safe"] = "ปลอดภัย", ["Balanced"] = "สมดุล", ["Extreme"] = "สุดขีด", ["Recommended"] = "แนะนำ" };
         private static string PresetName(string k) => k == null ? "กำหนดเอง" : PresetTh.TryGetValue(k, out var t) ? t : k;
 
-        private static bool IsInCheckBox(DependencyObject d)
+        /// <summary>คลิกโดน control ในแถว (ติ๊ก / สวิตช์ / ปุ่ม) -> ไม่นับเป็นการเลือกแถว</summary>
+        private static bool IsInControl(DependencyObject d)
         {
-            while (d != null) { if (d is CheckBox) return true; d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d); }
+            while (d != null) { if (d is CheckBox || d is System.Windows.Controls.Primitives.ButtonBase) return true; d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d); }
             return false;
         }
 
@@ -576,33 +775,94 @@ namespace FrameX.Ui
         /// <summary>busy guard + try/catch ให้ทุก handler</summary>
         private void Guard(Action a)
         {
-            if (_busy) { Fmo.Log("กำลังทำงานอยู่ — รอให้เสร็จก่อน", LogLevel.WARN); return; }
+            if (_busy) { Notify("กำลังทำงานอยู่ — รอให้เสร็จก่อน" + (_cancellable ? " หรือกด หยุด" : ""), LogLevel.WARN, log: false); return; }
             try { a(); }
-            catch (Exception e) { Fmo.Log("ผิดพลาด: " + Engine.Unwrap(e).Message, LogLevel.ERR); }
+            catch (Exception e) { Fmo.Log("ผิดพลาด: " + Engine.Unwrap(e).Message, LogLevel.ERR); Notify("ผิดพลาด: " + Engine.Unwrap(e).Message, LogLevel.ERR, "ดูบันทึก", ShowLog, log: false); }
+        }
+
+        /// <summary>แจ้งเตือนสั้นในหน้าต่าง (และเขียน log ด้วย ถ้า log = true)</summary>
+        private int _noticeSeq;
+        private LogLevel _lastNoticeLevel;
+
+        private void Notify(string text, LogLevel lv = LogLevel.OK, string actionText = null, Action action = null, double seconds = 6, bool log = true)
+        {
+            if (log) Fmo.Log(text, lv);
+            _noticeSeq++; _lastNoticeLevel = lv;
+            if (!Dispatcher.CheckAccess()) { Dispatcher.BeginInvoke(new Action(() => _notice?.Show(text, lv, actionText, action, seconds))); return; }
+            _notice?.Show(text, lv, actionText, action, seconds);
         }
 
         private void SetBusy(bool b, string msg = null)
         {
             _busy = b;
-            foreach (var c in new Control[] { _apply, _tools, _check, _restore, _boost, _dry, _rp, _allBtn, _noneBtn }) if (c != null) c.IsEnabled = !b;
+            foreach (var c in new Control[] { _apply, _check, _restore, _boost, _junk, _dry, _rp, _allBtn, _noneBtn }) if (c != null) c.IsEnabled = !b;
             foreach (var t in _presetTabs.Values) t.IsEnabled = !b;
-            foreach (var r in _rows) r.Cb.IsEnabled = !b;
+            foreach (var r in _rows) RowControls(r);
             if (_detail != null) _detail.IsEnabled = !b;
-            _apply.Content = b ? "กำลังทำ..." : "ปรับแต่ง";
             Cursor = b ? Cursors.AppStarting : null;
-            if (msg != null) _status.Text = msg;
+            if (b)
+            {
+                _busyBar.Set(msg, null, null, _cancellable); _busyFloat.Set(msg, null, null, _cancellable);
+                _actLeft.Visibility = Visibility.Collapsed; _busyBar.Visibility = Visibility.Visible;
+                _busyFloatHost.Visibility = _page != "list" ? Visibility.Visible : Visibility.Collapsed;
+            }
+            else
+            {
+                _busyBar.Reset(); _busyFloat.Reset();
+                _busyBar.Visibility = Visibility.Collapsed; _actLeft.Visibility = Visibility.Visible;
+                _busyFloatHost.Visibility = Visibility.Collapsed;
+            }
             if (_tabDetail != null) _tabDetail.IsEnabled = _tabLog.IsEnabled = true;
+            try { BusyChanged?.Invoke(b, msg); } catch { }
         }
 
-        /// <summary>งานหนักรันใน background thread — UI ไม่ค้าง, clear busy ใน finally เสมอ</summary>
-        /// <param name="readOnly">งานอ่านอย่างเดียว (ปิดหน้าต่างกลางทางได้) — ไม่ระบุ = เท่ากับ !showLog</param>
-        private void RunBusy(string msg, Action work, Action after = null, bool showLog = true, bool? readOnly = null)
+        private void RowControls(Row r)
         {
-            if (_busy) return;
-            if (showLog && _tabLog != null) _tabLog.IsChecked = true;   // งานที่ผู้ใช้สั่ง -> เปิดแท็บบันทึกให้เห็นความคืบหน้า
+            bool ok = !_busy && r.T.Supported(Fmo.Win);
+            r.Tick.IsEnabled = ok;
+            if (r.Cb != null) r.Cb.IsEnabled = ok;
+            if (r.Once != null) r.Once.IsEnabled = ok;
+        }
+
+        /// <summary>อัปเดตแถบความคืบหน้า (เรียกจาก thread ไหนก็ได้)</summary>
+        private void Progress(string detail, double? frac)
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!_busy) return;
+                _busyBar.Set(_busyMsg, detail, frac, _cancellable);
+                _busyFloat.Set(_busyMsg, detail, frac, _cancellable);
+            }));
+        }
+
+        private void RequestStop()
+        {
+            if (!_busy || !_cancellable) return;
+            _cancel = true;
+            Fmo.Log("ขอหยุดแล้ว — จะหยุดหลังขั้นที่กำลังทำอยู่", LogLevel.WARN);
+        }
+
+        private static readonly Regex LogPrefix = new Regex(@"^\[[^\]]*\]\s*\[[^\]]*\]\s*", RegexOptions.Compiled);
+        private static string CleanLine(string line) => LogPrefix.Replace(line ?? "", "").Trim().TrimStart('•', '-', ' ');
+
+        /// <summary>
+        /// งานหนักรันใน background thread — UI ไม่ค้าง, clear busy ใน finally เสมอ
+        /// มี error ระหว่างทำ -> เปิดแท็บ บันทึก + แจ้งเตือน (ไม่ปล่อยให้ "กดแล้วไม่มีอะไรเกิดขึ้น")
+        /// </summary>
+        /// <param name="readOnly">งานอ่านอย่างเดียว (ปิดหน้าต่างกลางทางได้) — ไม่ระบุ = เท่ากับ !showLog</param>
+        /// <param name="cancellable">แสดงปุ่ม หยุด (งานต้องเช็ก _cancel เอง)</param>
+        /// <returns>false = มีงานอื่นทำอยู่ (ไม่ได้เริ่ม)</returns>
+        private bool RunBusy(string msg, Action work, Action after = null, bool showLog = true, bool? readOnly = null, bool cancellable = false)
+        {
+            if (_busy) { Notify("กำลังทำงานอื่นอยู่ — รอให้เสร็จก่อน", LogLevel.WARN, log: false); return false; }
+            if (showLog) ShowLog();   // งานที่ผู้ใช้สั่ง -> เปิดแท็บบันทึกให้เห็นความคืบหน้า
             _busyReadOnly = readOnly ?? !showLog;   // ตรวจสถานะ / ตรวจเครื่อง = อ่านอย่างเดียว ปิดหน้าต่างกลางทางได้
-            SetBusy(true, msg);
+            _cancellable = cancellable;
+            _busyMsg = msg;
+            int errBefore = _errCount, noticeBefore = _noticeSeq;
+            _lastErr = null;
             _cancel = false;
+            SetBusy(true, msg);
             Task.Run(() =>
             {
                 try { work(); }
@@ -613,10 +873,21 @@ namespace FrameX.Ui
                 catch (Exception e) { Fmo.Log("ผิดพลาด: " + e.Message, LogLevel.ERR); }
                 finally
                 {
-                    try { SetBusy(false); } finally { _busy = false; }
+                    bool stopped = _cancel;
+                    try { SetBusy(false); } finally { _busy = false; _cancellable = false; }
                     UpdateCounts();
+                    // งานแจ้งปัญหาเองแล้ว (เช่น "ใช้แล้ว 10 · ไม่สำเร็จ 2") -> ไม่ทับด้วยข้อความทั่วไป แค่เปิดแท็บบันทึก
+                    bool warnedByJob = _noticeSeq != noticeBefore && (_lastNoticeLevel == LogLevel.WARN || _lastNoticeLevel == LogLevel.ERR);
+                    if (_errCount > errBefore)
+                    {
+                        ShowLog();
+                        if (!warnedByJob) Notify("มีข้อผิดพลาด: " + CleanLine(_lastErr), LogLevel.ERR, "ดูบันทึก", ShowLog, 10, log: false);
+                    }
+                    else if (stopped && !warnedByJob) Notify("หยุดแล้ว — ส่วนที่ทำไปแล้วยังอยู่ (ย้อนได้ที่ กู้คืน)", LogLevel.WARN, log: false);
+                    if (_page == "tools") _toolsPage.Refresh();   // การ์ดที่ขึ้นกับสถานะ (mods / plugins / channel) เป็นค่าใหม่
                 }
             }, TaskScheduler.FromCurrentSynchronizationContext());
+            return true;
         }
 
         private static string LastFile => Path.Combine(Fmo.Root, "config", "last.json");
@@ -645,7 +916,7 @@ namespace FrameX.Ui
         private void MarkCustomQuiet()
         {
             _preset = null;
-            _presetDesc.Text = "กำหนดเอง — ปรับเองจากชุดค่าสำเร็จรูป";
+            _presetDesc.Text = "กำหนดเอง — ติ๊กเองจากชุดสำเร็จรูป";
             UpdateCounts();
         }
 
@@ -653,26 +924,38 @@ namespace FrameX.Ui
         {
             if (!_busy || _busyReadOnly) { SaveLast(); return; }   // งานอ่านอย่างเดียว (ตรวจสถานะตอนเปิด) ปิดได้ทันที
             e.Cancel = true;
-            _cancel = true;
-            ThaiBox.Show(this, "กำลังทำงานอยู่ — ปิดหน้าต่างไม่ได้จนกว่างานจะเสร็จ\n(ขอให้หยุดหลังรายการปัจจุบันแล้ว)", Fmo.Brand, MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (_cancellable)
+            {
+                _cancel = true;
+                ThaiBox.Show(this, "กำลังทำงานอยู่ — ขอให้หยุดหลังขั้นที่กำลังทำแล้ว\nปิดหน้าต่างได้เมื่อหยุดเสร็จ", Fmo.Brand, MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            else ThaiBox.Show(this, "กำลังทำงานอยู่ — ปิดหน้าต่างได้เมื่องานนี้เสร็จ (ไม่นาน)", Fmo.Brand, MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
-        private bool Confirm(string msg)
+        /// <summary>ถามยืนยัน — ใช้ได้จากทุก thread (ตัวที่ส่งให้ Tools/Perf ใช้ปุ่ม ใช่/ไม่ ตามคำถาม)</summary>
+        private bool Confirm(string msg) => Confirm(msg, null, null);
+
+        /// <param name="yes">คำกริยาบนปุ่มยืนยัน เช่น "ลบ 3.2 GB" / "เริ่มวัด"</param>
+        /// <param name="dangerous">ลบถาวร/ย้อนไม่ได้ -> Enter = ยกเลิก</param>
+        private bool Confirm(string msg, string yes, string no = "ยกเลิก", bool dangerous = false, MessageBoxImage icon = MessageBoxImage.Question)
         {
-            if (Dispatcher.CheckAccess()) return ThaiBox.Show(this, msg, Fmo.Brand, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
-            return Dispatcher.Invoke(() => ThaiBox.Show(this, msg, Fmo.Brand, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes);
+            Func<bool> ask = () => ThaiBox.Show(this, msg, Fmo.Brand, MessageBoxButton.YesNo, icon, yes, yes == null ? null : no, dangerous) == MessageBoxResult.Yes;
+            return Dispatcher.CheckAccess() ? ask() : Dispatcher.Invoke(ask);
         }
 
         private void FlushLog()
         {
             if (_logQ.IsEmpty) return;
-            int n = 0;
+            int n = 0; bool warn = false;
             while (n < 400 && _logQ.TryDequeue(out var it))
             {
                 _logBox.Add(it.Item1, it.Item2);
+                if (it.Item2 == LogLevel.ERR || it.Item2 == LogLevel.WARN) warn = true;
                 n++;
             }
             _logBox.Flushed();
+            // มีคำเตือน/ข้อผิดพลาดใหม่ตอนไม่ได้ดูแท็บบันทึก -> จุดบนแท็บ
+            if (warn && _tabLog.IsChecked != true) _logDot.Visibility = Visibility.Visible;
         }
 
         private void ApplyFilter()
@@ -685,30 +968,39 @@ namespace FrameX.Ui
 
         private void UpdateCounts()
         {
+            if (_stApplied == null) return;
             foreach (var kv in _badges)
             {
                 var rs = _rows.Where(r => kv.Key == "All" || r.T.Category == kv.Key).ToList();
-                kv.Value.Text = $"{rs.Count(r => r.En)}/{rs.Count}";
-                kv.Value.Foreground = rs.Any(r => r.En) ? BadgeOn : Theme.Muted;   // แดงอ่อน: อ่านออกทั้งบนพื้นใสและแถวที่เลือก (พื้นแดง)
+                int on = rs.Count(r => r.HasSwitch && r.On);
+                kv.Value.Text = $"{on}/{rs.Count}";
+                kv.Value.Foreground = on > 0 ? BadgeOn : Theme.Muted;
             }
-            int sel = _rows.Count(r => r.En), high = _rows.Count(r => r.En && r.T.Risk == "High"), reboot = _rows.Count(r => r.En && r.T.Reboot);
+            var pend = _rows.Where(IsPending).ToList();
+            int high = pend.Count(r => r.T.Risk == "High"), reboot = pend.Count(r => r.T.Reboot);
             var vis = _rows.Where(r => _cat == "All" || r.T.Category == _cat).ToList();
-            if (!_busy) _status.Text = $"{vis.Count} รายการในหมวดนี้ · เลือก {vis.Count(r => r.En)}";
+            _status.Text = $"{vis.Count} รายการ · ใช้กับเครื่องแล้ว {vis.Count(r => r.HasSwitch && r.On)} · ติ๊กไว้ {vis.Count(r => r.En)}";
             // การ์ดสถิติ
-            int applied = _rows.Count(r => r.State != null && r.State.Text == Engine.StOn), partial = _rows.Count(r => r.State != null && r.State.Text == Engine.StPartial);
-            int supported = _rows.Count(r => r.T.Supported(Fmo.Win));
-            if (_stApplied != null)
+            int applied = _rows.Count(r => r.HasSwitch && r.St == Engine.StOn), partial = _rows.Count(r => r.HasSwitch && r.St == Engine.StPartial);
+            int supported = _rows.Count(r => r.HasSwitch && r.T.Supported(Fmo.Win));
+            Anim.Count(_stApplied, applied, v => $"{v} / {supported}");
+            _stAppliedSub.Text = partial > 0 ? $"บางส่วน {partial} รายการ" : "รายการที่รองรับเครื่องนี้";
+            double w = (_stBar.Parent as FrameworkElement)?.ActualWidth ?? 0;
+            Anim.Width(_stBar, supported == 0 || w <= 0 ? 0 : w * applied / supported);
+            Anim.Count(_stSel, pend.Count, v => v.ToString(CultureInfo.InvariantCulture), 400);
+            _stSelSub.Text = pend.Count == 0 ? (_rows.Any(r => r.En && !r.Booster) ? "ทุกรายการที่ติ๊กใช้กับเครื่องแล้ว" : "ยังไม่ได้ติ๊กรายการ") : $"ความเสี่ยงสูง {high} · ต้องรีสตาร์ท {reboot}";
+            _stSelSub.Foreground = high > 0 ? Theme.High : Theme.Muted;
+            _stPreset.Text = PresetName(_preset);
+            bool dry = _dry != null && _dry.IsChecked == true;
+            _stPresetSub.Text = dry ? "โหมดจำลอง — ทุกปุ่มไม่แก้เครื่องจริง" : "กด ใช้ชุด เพื่อใช้รายการที่ติ๊ก";
+            _stPresetSub.Foreground = dry ? Theme.Dry : Theme.Muted;
+            if (!_busy)
             {
-                Anim.Count(_stApplied, applied, v => $"{v} / {supported}");
-                _stAppliedSub.Text = partial > 0 ? $"บางส่วน {partial} รายการ" : "รายการที่รองรับเครื่องนี้";
-                double w = (_stBar.Parent as FrameworkElement)?.ActualWidth ?? 0;
-                Anim.Width(_stBar, supported == 0 || w <= 0 ? 0 : w * applied / supported);
-                Anim.Count(_stSel, sel, v => v.ToString(CultureInfo.InvariantCulture), 400);
-                _stSelSub.Text = $"ความเสี่ยงสูง {high} · ต้องรีสตาร์ท {reboot}";
-                _stSelSub.Foreground = high > 0 ? Theme.High : Theme.Muted;
-                _stPreset.Text = PresetName(_preset);
-                _stPresetSub.Text = _dry != null && _dry.IsChecked == true ? "โหมดจำลอง — ไม่แก้ไขจริง" : _preset != null ? "กด ปรับแต่ง เพื่อใช้ทั้งชุด" : "เปิด/ปิดสวิตช์ = ใช้ทันที";
+                _apply.Content = pend.Count == 0 ? (dry ? "จำลอง" : "ใช้ครบแล้ว ✓") : dry ? $"จำลอง {pend.Count} รายการ" : $"ใช้ชุด ({pend.Count})";
+                _apply.IsEnabled = pend.Count > 0;
+                AutomationProperties.SetName(_apply, (string)_apply.Content);
             }
+            foreach (var r in _rows) UpdatePending(r);
         }
 
         private void MarkCustom()
@@ -718,21 +1010,23 @@ namespace FrameX.Ui
             _suppress = true;
             try { foreach (var t in _presetTabs.Values) t.IsChecked = false; }   // ยกเลิกไฮไลต์เมื่อกลายเป็น Custom
             finally { _suppress = false; }
-            _presetDesc.Text = "กำหนดเอง — ปรับเองจากชุดค่าสำเร็จรูป";
+            _presetDesc.Text = "กำหนดเอง — ติ๊กเองจากชุดสำเร็จรูป";
             UpdateCounts();
         }
 
-        /// <summary>เลือก/ไม่เลือกทั้งหมดในหมวดที่แสดงอยู่ (batch — อัปเดตตัวนับครั้งเดียว)</summary>
+        /// <summary>ติ๊ก/เอาติ๊กออกทั้งหมดในหมวดที่แสดงอยู่ (ไม่แก้เครื่อง)</summary>
         private void SelectVisible(bool on)
         {
+            int skipHigh = 0, skipNa = 0;
             foreach (var r in _rows.Where(r => _cat == "All" || r.T.Category == _cat))
             {
-                if (on && r.T.Risk == "High") continue;   // ไม่เลือก High อัตโนมัติ
-                if (on && !r.T.Supported(Fmo.Win)) continue;
-                r.En = on; r.Cb.IsChecked = on;
+                if (on && !r.T.Supported(Fmo.Win)) { skipNa++; continue; }
+                if (on && r.T.Risk == "High") { if (!r.En) skipHigh++; continue; }   // ไม่ติ๊ก High อัตโนมัติ
+                r.En = on; r.Tick.IsChecked = on;
             }
-            if (on && _rows.Any(r => (_cat == "All" || r.T.Category == _cat) && r.T.Risk == "High")) Fmo.Log("รายการความเสี่ยงสูง (High) ไม่ถูกเลือกอัตโนมัติ — ติ๊กเองถ้าต้องการ", LogLevel.WARN);
             MarkCustom(); UpdateCounts();
+            if (on && skipHigh > 0) Notify($"ติ๊กแล้ว — ข้ามรายการความเสี่ยงสูง {skipHigh} รายการ (ติ๊กเองถ้าต้องการ)" + (skipNa > 0 ? $" · ไม่รองรับเครื่องนี้ {skipNa}" : ""), LogLevel.INFO, log: false);
+            else if (!on) Notify("เอาติ๊กออกแล้ว — สิ่งที่ใช้กับเครื่องไปแล้วยังอยู่ (ปิดสวิตช์ หรือ กู้คืน เพื่อย้อน)", LogLevel.INFO, log: false);
         }
 
         private void LoadConfig(JObj cfg, string presetKey)
@@ -744,7 +1038,7 @@ namespace FrameX.Ui
                 {
                     r.En = Engine.Enabled(cfg, r.T.Id);
                     r.P = Engine.ParamsOf(cfg, r.T.Id);
-                    r.Cb.IsChecked = r.En;
+                    r.Tick.IsChecked = r.En;
                 }
                 if (!string.IsNullOrWhiteSpace(cfg.Str("fivemPath"))) Fmo.FiveMRoot = cfg.Str("fivemPath");
                 if (cfg["createRestorePoint"] is bool rp) _rp.IsChecked = rp;
@@ -760,7 +1054,8 @@ namespace FrameX.Ui
         private void LoadPreset(string key)
         {
             LoadConfig(Engine.LoadPreset(key), key);
-            Fmo.Log("โหลดชุดค่า: " + PresetName(key), LogLevel.OK);
+            int pend = _rows.Count(IsPending);
+            Notify($"ติ๊กชุด {PresetName(key)} แล้ว — ยังไม่แก้เครื่อง" + (pend > 0 ? $" · กด ใช้ชุด ({pend}) เพื่อใช้" : " · ทุกรายการใช้กับเครื่องแล้ว"), LogLevel.INFO);
         }
 
         private JObj CurrentConfig(string name = null)
@@ -787,27 +1082,52 @@ namespace FrameX.Ui
             _detailScroll?.ScrollToHome();
             Anim.Enter(_detail, 0, 0, 22, 460);
             _detail.Children.Add(new TextBlock { Text = r.T.Name, FontFamily = Display, FontSize = 21, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-            var meta = new TextBlock { Margin = new Thickness(0, 4, 0, 12), FontSize = 12, TextWrapping = TextWrapping.Wrap };
+            var meta = new TextBlock { Margin = new Thickness(0, 4, 0, 12), FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
             meta.Inlines.Add(new Run(r.T.Id + "  ·  ") { Foreground = Theme.Muted });
             meta.Inlines.Add(new Run("ความเสี่ยง" + RiskTh(r.T.Risk)) { Foreground = Theme.Risk(r.T.Risk) });
             meta.Inlines.Add(new Run((r.T.Reboot ? "  ·  ต้องรีสตาร์ท" : "") + (r.T.OS != "All" ? "  ·  เฉพาะ Windows " + r.T.OS : "") + (r.T.Supported(Fmo.Win) ? "" : "  ·  ไม่รองรับเครื่องนี้")) { Foreground = Theme.Muted });
             _detail.Children.Add(meta);
+            // สถานะในเครื่อง + สิ่งที่สวิตช์/ติ๊กทำ
+            var st = new TextBlock { FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) };
+            if (r.Booster) st.Inlines.Add(new Run("ทำตอนกด เร่งเกม (ถ้าติ๊กไว้) — ไม่ค้างผลในเครื่อง") { Foreground = Theme.Muted });
+            else if (r.OneShot) st.Inlines.Add(new Run("งานครั้งเดียว — กด ทำเลย หรือติ๊กไว้ให้ทำตอนกด ใช้ชุด") { Foreground = Theme.Muted });
+            else
+            {
+                st.Inlines.Add(new Run("ในเครื่อง: ") { Foreground = Theme.Muted });
+                st.Inlines.Add(new Run(r.St == Engine.StNone ? "ไม่ทราบ" : r.St) { Foreground = r.St == Engine.StOn ? Theme.Low : r.St == Engine.StPartial ? Theme.Medium : Theme.Text, FontWeight = FontWeights.SemiBold });
+                st.Inlines.Add(new Run(r.On ? "  ·  ปิดสวิตช์ = ย้อนเป็นค่าก่อนใช้ FrameX" : "  ·  เปิดสวิตช์ = ใช้ทันที") { Foreground = Theme.Muted });
+            }
+            _detail.Children.Add(st);
             _detail.Children.Add(new TextBlock { Text = r.T.Desc, TextWrapping = TextWrapping.Wrap, Foreground = Theme.Text, LineHeight = 20 });
 
             if (r.P.Count > 0)
             {
-                _detail.Children.Add(new TextBlock { Text = "ค่าที่ปรับได้", FontWeight = FontWeights.SemiBold, Foreground = Theme.Accent, Margin = new Thickness(0, 18, 0, 8) });
+                _detail.Children.Add(new TextBlock { Text = "ค่าที่ปรับได้", FontWeight = FontWeights.SemiBold, Foreground = Theme.Accent, Margin = new Thickness(0, 18, 0, 4) });
+                if (r.HasSwitch && r.On) _detail.Children.Add(new TextBlock { Text = "รายการนี้ใช้กับเครื่องแล้ว — แก้ค่าแล้วกด ใช้ค่าที่ปรับใหม่ ด้านล่าง", Foreground = Theme.Muted, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
                 foreach (var key in r.P.Keys.ToList()) _detail.Children.Add(ParamEditor(r, key));
                 var reset = new Button { Content = "รีเซ็ตเป็นค่าเริ่มต้น", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0) };
                 reset.Click += (s, e) => Guard(() => { r.P = Engine.MergeParams(r.T, null); MarkCustom(); ShowDetail(r); });
                 _detail.Children.Add(reset);
             }
             var btns = new WrapPanel { Margin = new Thickness(0, 18, 0, 0) };
-            var one = new Button { Content = "ใช้เฉพาะรายการนี้", Margin = new Thickness(0, 0, 6, 6) };
-            var rev = new Button { Content = "ย้อนกลับรายการนี้", Margin = new Thickness(0, 0, 6, 6) };
-            one.Click += (s, e) => Guard(() => ApplySingle(r, _dry.IsChecked == true));
-            rev.Click += (s, e) => Guard(() => RevertRow(r));
-            btns.Children.Add(one); btns.Children.Add(rev);
+            if (r.HasSwitch && r.On && r.P.Count > 0)
+            {
+                var again = new Button { Content = "ใช้ค่าที่ปรับใหม่กับเครื่อง", Style = (Style)Theme.Dict["AccentButton"], Margin = new Thickness(0, 0, 6, 6) };
+                again.Click += (s, e) => Guard(() => RunRow(r, true, _dry.IsChecked == true, showLog: false));
+                btns.Children.Add(again);
+            }
+            if (r.OneShot && !r.Booster)
+            {
+                var once = new Button { Content = "ทำเลย", Style = (Style)Theme.Dict["AccentButton"], Margin = new Thickness(0, 0, 6, 6) };
+                once.Click += (s, e) => Guard(() => RunOnce(r));
+                btns.Children.Add(once);
+            }
+            if (!r.Booster)
+            {
+                var sim = new Button { Content = "จำลองรายการนี้", Margin = new Thickness(0, 0, 6, 6), ToolTip = "ดูว่าจะเปลี่ยนอะไรในแท็บ บันทึก โดยไม่แก้เครื่อง" };
+                sim.Click += (s, e) => Guard(() => RunRow(r, true, true, showLog: true));
+                btns.Children.Add(sim);
+            }
             _detail.Children.Add(btns);
         }
 
@@ -819,6 +1139,7 @@ namespace FrameX.Ui
             if (def is bool || v is bool)
             {
                 var cb = new CheckBox { Content = key, IsChecked = P.ToBool(v) };
+                AutomationProperties.SetName(cb, r.T.Name + ": " + key);
                 cb.Click += (s, e) => { if (_busy) return; r.P[key] = cb.IsChecked == true; MarkCustom(); };
                 sp.Children.Add(cb);
                 return sp;
@@ -828,12 +1149,13 @@ namespace FrameX.Ui
             string cur = Convert.ToString(v, CultureInfo.InvariantCulture) ?? "";
             if (def is string && opts != null && (cur == "" || opts.Any(o => string.Equals(o.Key, cur, StringComparison.OrdinalIgnoreCase))))
             {
-                sp.Children.Add(new TextBlock { Text = key, Foreground = Theme.Muted, FontSize = 12, Margin = new Thickness(0, 0, 0, 5) });
+                sp.Children.Add(new TextBlock { Text = key, Foreground = Theme.Muted, FontSize = 12.5, Margin = new Thickness(0, 0, 0, 5) });
                 var wrap = new WrapPanel();
                 string group = "p_" + r.T.Id + "_" + key;
                 foreach (var o in opts)
                 {
                     var rb = new RadioButton { Content = o.Value, Tag = o.Key, GroupName = group, Style = (Style)Theme.Dict["Tab"], IsChecked = string.Equals(o.Key, cur, StringComparison.OrdinalIgnoreCase) };
+                    AutomationProperties.SetName(rb, key + ": " + o.Value);
                     rb.Checked += (s, e) => { if (_busy || _suppress) return; r.P[key] = (string)((RadioButton)s).Tag; MarkCustom(); };
                     wrap.Children.Add(rb);
                 }
@@ -841,21 +1163,23 @@ namespace FrameX.Ui
                 sp.Children.Add(box);
                 return sp;
             }
-            sp.Children.Add(new TextBlock { Text = key, Foreground = Theme.Muted, FontSize = 12, Margin = new Thickness(0, 0, 0, 3) });
+            var lbl = new TextBlock { Text = key, Foreground = Theme.Muted, FontSize = 12.5, Margin = new Thickness(0, 0, 0, 3) };
+            sp.Children.Add(lbl);
             var tb = new TextBox();
-            System.Windows.Automation.AutomationProperties.SetName(tb, "param:" + key);
-            var err = new TextBlock { Foreground = Theme.High, FontSize = 11, Visibility = Visibility.Collapsed, TextWrapping = TextWrapping.Wrap };
+            AutomationProperties.SetName(tb, r.T.Name + ": " + key);
+            AutomationProperties.SetLabeledBy(tb, lbl);
+            var err = new TextBlock { Foreground = Theme.High, FontSize = 12, Visibility = Visibility.Collapsed, TextWrapping = TextWrapping.Wrap };
             if (def is IList || v is IList)
             {
                 tb.AcceptsReturn = true; tb.TextWrapping = TextWrapping.NoWrap; tb.MinHeight = 60; tb.MaxHeight = 180; tb.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
                 tb.Text = string.Join("\r\n", new P(new JObj { ["x"] = v }).List("x"));
-                sp.Children.Add(new TextBlock { Text = "(หนึ่งรายการต่อบรรทัด)", Foreground = Theme.Muted, FontSize = 11 });
+                sp.Children.Add(new TextBlock { Text = "(หนึ่งรายการต่อบรรทัด)", Foreground = Theme.Muted, FontSize = 12 });
             }
             else if (def is JObj || v is JObj)
             {
                 tb.AcceptsReturn = true; tb.TextWrapping = TextWrapping.NoWrap; tb.MinHeight = 60; tb.MaxHeight = 220; tb.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
                 tb.Text = string.Join("\r\n", ((JObj)v ?? new JObj()).Select(kv => kv.Key + "=" + (kv.Value is bool b ? (b ? "true" : "false") : Convert.ToString(kv.Value, CultureInfo.InvariantCulture))));
-                sp.Children.Add(new TextBlock { Text = "(key=value หนึ่งค่าต่อบรรทัด)", Foreground = Theme.Muted, FontSize = 11 });
+                sp.Children.Add(new TextBlock { Text = "(key=value หนึ่งค่าต่อบรรทัด)", Foreground = Theme.Muted, FontSize = 12 });
             }
             else tb.Text = v is double d ? d.ToString("R", CultureInfo.InvariantCulture) : Convert.ToString(v, CultureInfo.InvariantCulture);
 
@@ -909,14 +1233,13 @@ namespace FrameX.Ui
             var states = new Dictionary<Row, string>();
             RunBusy("กำลังตรวจสถานะ...", () =>
             {
-                foreach (var s in snapshot) states[s.r] = Engine.State(s.r.T, s.p);
+                var applied = AppliedIds();
+                foreach (var s in snapshot) states[s.r] = ComputeState(s.r.T, s.p, applied);
             }, () =>
             {
-                foreach (var kv in states)
-                {
-                    SetState(kv.Key, kv.Value);
-                }
+                foreach (var kv in states) SetState(kv.Key, kv.Value);
                 Fmo.Log($"ตรวจสถานะ: ใช้แล้ว {states.Count(x => x.Value == Engine.StOn)} / บางส่วน {states.Count(x => x.Value == Engine.StPartial)} / {states.Count} รายการ", LogLevel.OK);
+                if (_sel != null) ShowDetail(_sel);
                 if (then != null) Dispatcher.BeginInvoke(then, DispatcherPriority.Background);
             }, showLog: false);
         }
@@ -928,7 +1251,7 @@ namespace FrameX.Ui
             RunBusy("ตรวจค่าที่ถูกเปลี่ยนกลับ...", () => items = Drift.Check(), () =>
             {
                 if (items == null) return;
-                if (items.Count == 0) { if (!quietIfNone) Fmo.Log("ไม่มี tweak ที่ถูก Windows เปลี่ยนกลับ", LogLevel.OK); return; }
+                if (items.Count == 0) { if (!quietIfNone) Notify("ไม่มี tweak ที่ถูก Windows เปลี่ยนกลับ", LogLevel.OK); return; }
                 Fmo.Log(Drift.Describe(items).Replace("\n", "  "), LogLevel.WARN);
                 var fs = items.Select(i => new Finding(i.State == Engine.StPartial ? "WARN" : "BAD", i.T.Category, $"{i.T.Name} [{i.T.Id}] — ตอนนี้: {i.State}", string.IsNullOrEmpty(i.AppliedBuild) ? "" : "apply ไว้ตอน build " + i.AppliedBuild)).ToList();
                 Dispatcher.BeginInvoke(new Action(() =>
@@ -946,164 +1269,163 @@ namespace FrameX.Ui
             Dispatcher.BeginInvoke(new Action(() => new FindingsWindow(this, title, f, header).Show()), DispatcherPriority.Background);
         }
 
+        /// <summary>ใช้ชุด: ใช้รายการที่ติ๊กไว้และยังไม่ได้ใช้ (ยืนยันครั้งเดียว — รวมคำเตือนความเสี่ยงสูงไว้ในกล่องเดียวกัน)</summary>
         private void DoApply()
         {
             bool dry = _dry.IsChecked == true;
-            var sel = _rows.Where(r => r.En).ToList();
-            if (sel.Count == 0) { Fmo.Log("ยังไม่ได้เลือก tweak", LogLevel.WARN); return; }
+            var sel = _rows.Where(IsPending).ToList();
+            if (sel.Count == 0) { Notify(_rows.Any(r => r.En && !r.Booster) ? "ทุกรายการที่ติ๊กไว้ใช้กับเครื่องแล้ว" : "ยังไม่ได้ติ๊กรายการ — ติ๊กช่องหน้ารายการ หรือเลือกชุด ปลอดภัย / สมดุล / สุดขีด", LogLevel.INFO, log: false); return; }
             var high = sel.Where(r => r.T.Risk == "High").ToList();
-            if (!dry && high.Count > 0 && !Confirm("รายการความเสี่ยงสูง (High):\n\n" + string.Join("\n", high.Select(h => "• " + h.T.Name)) + "\n\nลดความปลอดภัยของระบบ — ยืนยันใช้ไหม?")) return;
-            if (!dry && !Confirm($"ใช้ {sel.Count} รายการ{(_rp.IsChecked == true ? " (สร้าง Restore Point ก่อน)" : "")}?\nทุกการเปลี่ยนแปลงถูก backup และกู้คืนได้")) return;
-            var cfg = CurrentConfig();
+            int reboot = sel.Count(r => r.T.Reboot);
             bool rp = _rp.IsChecked == true;
+            if (!dry)
+            {
+                string msg = $"ใช้ {sel.Count} รายการที่ติ๊กไว้กับเครื่องนี้?" +
+                             (high.Count > 0 ? "\n\nความเสี่ยงสูง — ลดความปลอดภัยของระบบ:\n" + string.Join("\n", high.Select(h => "• " + h.T.Name)) : "") +
+                             (reboot > 0 ? $"\n\n{reboot} รายการต้องรีสตาร์ทเครื่องถึงจะมีผลเต็มที่" : "") +
+                             "\n\n" + (rp ? "สร้าง Restore Point ก่อน · " : "") + "ทุกการเปลี่ยนมี backup — ย้อนได้ที่ปุ่ม กู้คืน · กด หยุด ระหว่างทำได้";
+                if (!Confirm(msg, $"ใช้ {sel.Count} รายการ", icon: high.Count > 0 ? MessageBoxImage.Warning : MessageBoxImage.Question)) return;
+            }
+            var ids = new HashSet<string>(sel.Select(r => r.T.Id));
+            var cfg = Engine.FullConfig(_rows.ToDictionary(r => r.T.Id, r => ids.Contains(r.T.Id)), _rows.ToDictionary(r => r.T.Id, r => r.P), _preset ?? "Custom", rp, Fmo.FiveMRoot ?? "");
             Engine.ApplyResult res = null;
-            RunBusy(dry ? "กำลังจำลอง..." : "กำลังปรับแต่ง...", () => res = Engine.ApplyConfig(cfg, dry, !rp, () => _cancel), () =>
+            RunBusy(dry ? "กำลังจำลอง..." : "กำลังใช้ชุด...", () => res = Engine.ApplyConfig(cfg, dry, !rp, () => _cancel, (i, n, name) => Progress($"{i}/{n} — {name}", (i - 1) / (double)Math.Max(1, n))), () =>
             {
                 if (!dry) SaveLast();   // ปรับจริงแล้ว -> จำไว้ (กรณีรีสตาร์ทเครื่องโดยไม่ได้ปิดโปรแกรม)
+                if (res != null)
+                {
+                    int ok = res.Results.Count(x => (string)x.Value == "OK"), part = res.Results.Count(x => (string)x.Value == "Partial"), fail = res.Results.Count(x => (string)x.Value == "Failed"), skip = res.Results.Count(x => (string)x.Value == "Skipped");
+                    string sum = dry ? $"จำลอง {res.Results.Count} รายการแล้ว — ดูสิ่งที่จะเปลี่ยนในแท็บ บันทึก" : $"ใช้แล้ว {ok + part} รายการ" + (fail > 0 ? $" · ไม่สำเร็จ {fail}" : "") + (skip > 0 ? $" · ข้าม {skip}" : "");
+                    Notify(sum, fail > 0 ? LogLevel.WARN : LogLevel.OK, fail + skip > 0 || dry ? "ดูบันทึก" : null, ShowLog, 8, log: false);
+                }
                 if (res != null && res.NeedReboot && !dry) ThaiBox.Show(this, "เสร็จแล้ว — บางรายการต้องรีสตาร์ทเครื่องเพื่อให้มีผลเต็มที่", Fmo.Brand, MessageBoxButton.OK, MessageBoxImage.Information);
                 if (!dry) Dispatcher.BeginInvoke(new Action(CheckStatus), DispatcherPriority.Background);
-            });
+            }, cancellable: true);
         }
 
         /// <summary>
-        /// กดสวิตช์ของแถว: เปิด = ใช้รายการนี้ทันที (มี backup), ปิด = ย้อนเป็นค่าก่อนใช้โปรแกรม — ไม่ต้องกด ปรับแต่ง
-        /// หมวด Game Booster ยังเป็นแค่การเลือกว่าจะทำอะไรตอนกด เร่งเกม (เช่น ปิดโปรแกรมเบื้องหลัง ไม่ควรเกิดตอนแค่กดสวิตช์)
+        /// กดสวิตช์ของแถว: เปิด = ใช้รายการนี้ทันที (มี backup), ปิด = ย้อนเป็นค่าก่อนใช้โปรแกรม — ไม่เปลี่ยนติ๊ก (ชุด)
+        /// สวิตช์ตั้งตามสถานะจริงหลังทำเสร็จ (ล้มเหลว = เด้งกลับ / จำลอง = กลับเหมือนเดิม)
         /// </summary>
         private void ToggleRow(Row r, bool on)
         {
-            void SetOn(bool v) { r.En = v; r.Cb.IsChecked = v; MarkCustom(); UpdateCounts(); }
             bool dry = _dry.IsChecked == true;
-            if (r.T.Category == "Booster")
-            {
-                SetOn(on);
-                if (on) Fmo.Log($"เลือก '{r.T.Name}' แล้ว — จะทำตอนกด เร่งเกม", LogLevel.OK);
-                return;
-            }
-            if (on)
-            {
-                if (!dry && r.T.Risk == "High" && !Confirm($"'{r.T.Name}' ความเสี่ยงสูง — ยืนยันใช้ไหม?")) { SetOn(false); return; }
-                SetOn(true);
-                RunRow(r, true, dry, showLog: dry);
-                return;
-            }
-            SetOn(false);
-            // ยังไม่เคยใช้กับเครื่อง / ไม่รองรับ -> แค่เอาออกจากชุด ไม่มีอะไรให้ย้อน
-            if (r.State.Text == Engine.StOff || r.State.Text == Engine.StNA) return;
-            if (dry) { Fmo.Log($"จำลอง: จะย้อน '{r.T.Name}' กลับเป็นค่าก่อนใช้โปรแกรม", LogLevel.OK); return; }
-            RunRow(r, false, false, showLog: false);
+            if (on && !dry && r.T.Risk == "High" &&
+                !Confirm($"'{r.T.Name}' ความเสี่ยงสูง — ลดความปลอดภัยของระบบ\n\n{Summary(r.T.Desc)}\n\nใช้กับเครื่องตอนนี้เลยไหม? (ย้อนได้ด้วยการปิดสวิตช์)", "ใช้เลย", icon: MessageBoxImage.Warning))
+            { r.Cb.IsChecked = r.On; return; }
+            RunRow(r, on, dry, showLog: false);
         }
 
-        private void ApplySingle(Row r, bool dry)
+        /// <summary>งานครั้งเดียว (ล้าง cache / Temp / flush DNS)</summary>
+        private void RunOnce(Row r)
         {
-            if (!dry && r.T.Risk == "High" && !Confirm($"'{r.T.Name}' ความเสี่ยงสูง — ยืนยันใช้ไหม?")) return;
-            RunRow(r, true, dry, showLog: true);
+            bool dry = _dry.IsChecked == true;
+            if (!dry && r.T.Id == "fivem.cache" && !Confirm("ล้าง Cache FiveM?\n\nต้องปิดเกมก่อน — เข้าเซิร์ฟครั้งถัดไปจะโหลดนานขึ้น", "ล้าง cache")) return;
+            if (!dry && r.T.Id == "sys.temp" && !Confirm("ล้างไฟล์ชั่วคราว (Temp)?\n\nลบถาวร — ไฟล์ที่โปรแกรมอื่นใช้อยู่จะถูกข้ามเอง", "ล้าง Temp")) return;
+            RunRow(r, true, dry, showLog: dry);
         }
 
-        private void RevertRow(Row r)
-        {
-            if (!Confirm($"ย้อน '{r.T.Name}' กลับเป็นค่าก่อนใช้โปรแกรม?")) return;
-            RunRow(r, false, false, showLog: true);
-        }
-
-        /// <summary>ใช้ / ย้อน tweak เดียว แล้วตรวจสถานะเฉพาะแถวนั้น (เร็วกว่าตรวจทั้งหมด) + ให้สวิตช์ตรงกับผล</summary>
+        /// <summary>ใช้ / ย้อน tweak เดียว แล้วตรวจสถานะเฉพาะแถวนั้น (เร็วกว่าตรวจทั้งหมด) + แจ้งผลพร้อมปุ่มย้อน</summary>
         /// <param name="showLog">false = ไม่สลับไปแท็บบันทึก (กดสวิตช์) — ยกเว้นมีปัญหา</param>
         private void RunRow(Row r, bool on, bool dry, bool showLog)
         {
             var p = r.P.Clone();
-            bool wasApplied = r.State.Text == Engine.StOn || r.State.Text == Engine.StPartial;
             string result = null, state = null;
-            string verb = dry ? "กำลังจำลอง: " : on ? "กำลังใช้: " : "กำลังย้อนกลับ: ";
+            string verb = dry ? "กำลังจำลอง: " : on ? (r.OneShot ? "กำลังทำ: " : "กำลังใช้: ") : "กำลังย้อนกลับ: ";
             RunBusy(verb + r.T.Name, () =>
             {
                 if (on) result = Engine.RunSingle(r.T.Id, p, dry);
                 else result = Backup.RevertTweak(r.T.Id) ? "OK" : "Failed";
-                if (!dry) state = Engine.State(r.T, p);
+                if (!dry) state = ComputeState(r.T, p, AppliedIds());
             }, () =>
             {
+                if (dry)
+                {
+                    SetState(r, r.St);   // สวิตช์กลับเป็นสถานะจริง (จำลองไม่แก้เครื่อง)
+                    ShowLog();
+                    Notify($"จำลอง '{r.T.Name}' แล้ว — สิ่งที่จะเปลี่ยนอยู่ในแท็บ บันทึก (ไม่ได้แก้เครื่อง)", LogLevel.INFO, log: false);
+                    return;
+                }
                 if (state != null) SetState(r, state);
-                if (dry) return;
                 bool ok = result == "OK" || result == "Partial";
-                // ใช้ไม่สำเร็จ / ถูกข้าม -> สวิตช์กลับเป็นปิด (Game Booster คงการเลือกเดิมไว้)
-                if (on && !ok && r.T.Category != "Booster") { r.En = false; r.Cb.IsChecked = false; }
-                if (on && ok && r.T.Category != "Booster" && !r.En) { r.En = true; r.Cb.IsChecked = true; MarkCustom(); }
-                if (!on && r.T.Category != "Booster" && r.En) { r.En = false; r.Cb.IsChecked = false; MarkCustom(); }
-                if (on && ok) Fmo.Log($"ใช้ '{r.T.Name}' แล้ว{(r.T.Reboot ? " — ต้องรีสตาร์ทเครื่องเพื่อให้มีผลเต็มที่" : "")}", r.T.Reboot ? LogLevel.WARN : LogLevel.OK);
-                // มีปัญหา -> เปิดแท็บบันทึกให้เห็นสาเหตุ
-                if ((on && result != "OK") || (!on && result != "OK" && wasApplied)) _tabLog.IsChecked = true;
+                if (on && ok)
+                {
+                    string done = r.OneShot ? $"ทำ '{r.T.Name}' แล้ว" : $"ใช้ '{r.T.Name}' แล้ว" + (result == "Partial" ? " (บางส่วน)" : "");
+                    if (r.T.Reboot) done += " — รีสตาร์ทเครื่องเพื่อให้มีผลเต็มที่";
+                    Notify(done, r.T.Reboot || result == "Partial" ? LogLevel.WARN : LogLevel.OK, r.HasSwitch ? "ย้อน" : null, () => Guard(() => RunRow(r, false, false, false)), 8, log: false);
+                }
+                else if (!on && ok) Notify($"ย้อน '{r.T.Name}' กลับเป็นค่าเดิมแล้ว", LogLevel.OK, "ใช้อีกครั้ง", () => Guard(() => ToggleRow(r, true)), 8, log: false);
+                else if (result == "Skipped") { ShowLog(); Notify($"ข้าม '{r.T.Name}' — ดูเหตุผลในแท็บ บันทึก", LogLevel.WARN, log: false); }
+                else { ShowLog(); Notify(on ? $"ใช้ '{r.T.Name}' ไม่สำเร็จ — ดูสาเหตุในแท็บ บันทึก" : $"ย้อน '{r.T.Name}' ไม่ได้ — ดูสาเหตุในแท็บ บันทึก", LogLevel.WARN, log: false); }
+                if (r.Cb != null) r.Cb.IsChecked = r.On;
+                if (_sel == r) ShowDetail(r);
                 SaveLast();
             }, showLog: showLog, readOnly: false);
         }
 
-        private void RestoreFile(string file)
+        private void ShowRestore()
         {
-            if (file == "latest")
-            {
-                var f = Backup.List().FirstOrDefault();
-                if (f == null) { Fmo.Log("ไม่พบไฟล์ backup", LogLevel.WARN); return; }
-                if (!Confirm($"กู้คืนจาก {f.Name} ?")) return;
-                file = f.FullName;
-            }
-            RunBusy("กำลังกู้คืน...", () => Backup.RestoreFile(file), () => Dispatcher.BeginInvoke(new Action(CheckStatus), DispatcherPriority.Background));
+            new RestoreWindow(this, (msg, work) => RunBusy(msg, work, () => Dispatcher.BeginInvoke(new Action(CheckStatus), DispatcherPriority.Background))).Show();
         }
 
         private void DoBoost()
         {
             var pa = _rows.Where(r => r.T.Category == "Booster").ToDictionary(r => r.T.Id, r => r.P.Clone());
             var en = _rows.Where(r => r.T.Category == "Booster" && r.En).Select(r => r.T.Id).ToList();
-            if (en.Contains("booster.killbg") && !Confirm("Game Booster จะปิดโปรแกรมเหล่านี้ (งานที่ยังไม่ save จะหาย):\n" + string.Join(", ", new P(pa["booster.killbg"]).List("Processes")) + "\n\nทำต่อไหม?")) return;
-            RunBusy("Game Booster...", () => Engine.Boost(pa, en));
+            if (en.Count == 0) { Notify("ยังไม่ได้ติ๊กรายการในหมวด Game Booster — จะทำแค่ flush DNS (ติ๊กได้ที่หมวด Game Booster)", LogLevel.INFO, "ไปที่หมวด", () => { foreach (var rb in FindSide("Booster")) rb.IsChecked = true; }, 8, log: false); }
+            if (en.Contains("booster.killbg") && !Confirm("Game Booster จะปิดโปรแกรมเหล่านี้ (งานที่ยังไม่ save จะหาย):\n" + string.Join(", ", new P(pa["booster.killbg"]).List("Processes")) + "\n\nทำต่อไหม?", "ปิดโปรแกรมแล้วเร่งเกม", icon: MessageBoxImage.Warning)) return;
+            RunBusy("Game Booster...", () => Engine.Boost(pa, en), () => Notify("เร่งเกมแล้ว — เปิดเกมได้เลย", LogLevel.OK, log: false));
         }
 
-        private void RunSingleTool(string id, JObj over, string msg) => RunBusy(msg, () => Engine.RunSingle(id, over, false));
+        private IEnumerable<RadioButton> FindSide(string key) =>
+            _list == null ? Enumerable.Empty<RadioButton>() : _badges.TryGetValue(key, out var b) ? new[] { FindParent<RadioButton>(b) }.Where(x => x != null) : Enumerable.Empty<RadioButton>();
+
+        private static T FindParent<T>(DependencyObject d) where T : DependencyObject
+        {
+            while (d != null) { if (d is T t) return t; d = d is Visual ? VisualTreeHelper.GetParent(d) ?? LogicalTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d); }
+            return null;
+        }
+
+        private void RunSingleTool(string id, JObj over, string msg, string done = null) =>
+            RunBusy(msg, () => Engine.RunSingle(id, over, false), () => { if (done != null) Notify(done, LogLevel.OK, log: false); Dispatcher.BeginInvoke(new Action(CheckStatus), DispatcherPriority.Background); });
 
         // ================================================================ FPS: ประวัติ / กระตุก / profiler / จำกัด FPS / mods
         private void ShowFpsHistory()
         {
             List<FpsHistory.Point> pts = null; List<Finding> f = null, st = null;
             RunBusy("กำลังอ่านประวัติ FPS...", () => { pts = FpsHistory.Points(); f = FpsHistory.Findings(pts); st = pts.Count > 0 ? Stutter.Findings() : null; },
-                () => Dispatcher.BeginInvoke(new Action(() => new FpsHistoryWindow(this, pts, f, st).Show()), DispatcherPriority.Background), showLog: false);
+                () => { if (pts != null) Dispatcher.BeginInvoke(new Action(() => new FpsHistoryWindow(this, pts, f, st).Show()), DispatcherPriority.Background); }, showLog: false);
         }
 
         private void ShowStutter()
         {
             List<Finding> f = null;
             RunBusy("กำลังวิเคราะห์การกระตุก...", () => f = Stutter.Findings(), () => ShowFindings("ทำไมเกมสะดุด", f,
-                "Auto mode จับเวลาที่เฟรมกระตุก (PresentMon) แล้วดูว่าในวินาทีนั้นมีโปรแกรมไหนแย่ง CPU / การ์ดจอ / ดิสก์ หรือ driver / VRAM / ความร้อนมีปัญหา — ผู้ต้องสงสัย = สิ่งที่เกิดตอนกระตุกบ่อยกว่าตอนปกติชัดเจน"), showLog: false);
+                "Auto mode จับเวลาที่เฟรมกระตุก (PresentMon) แล้วดูว่าในวินาทีนั้นมีโปรแกรมไหนแย่ง CPU / การ์ดจอ / ดิสก์ หรือ driver / VRAM / ความร้อนมีปัญหา — ผู้ต้องสงสัย = สิ่งที่เกิดตอนกระตุกบ่อยกว่าตอนปกติชัดเจน · กราฟ FPS ดูได้ที่ ประวัติ FPS"), showLog: false);
         }
+
+        private ProfilerWindow _profiler;
 
         private void ProfilerTool()
         {
-            var cands = ScriptProfiler.Candidates();
-            try { Clipboard.SetText(ScriptProfiler.RecordCmd); } catch { }
-            string steps = "วิธีบันทึก (ในเกม):\n" +
-                           "1) เข้าเซิร์ฟ ไปยืนจุดที่ FPS ต่ำ\n" +
-                           "2) กด F8 แล้ววางคำสั่ง (คัดลอกไว้ให้แล้ว — Ctrl+V):  " + ScriptProfiler.RecordCmd + "\n" +
-                           "3) รอจนบันทึกเสร็จ (พิมพ์ profiler status เพื่อดูความคืบหน้า)\n" +
-                           "4) พิมพ์:  " + ScriptProfiler.SaveCmd + "\n" +
-                           "5) กลับมาที่นี่แล้วเลือกไฟล์ framex.json" +
-                           (cands.Count > 0 ? $"\n\nพบไฟล์ล่าสุด: {cands[0].Name} ({cands[0].LastWriteTime:HH:mm}) ใน {cands[0].DirectoryName}" : "") +
-                           "\n\nเลือกไฟล์ตอนนี้ไหม?";
-            if (!Confirm(steps)) return;
-            var d = new Microsoft.Win32.OpenFileDialog { Filter = "FiveM profiler (*.json)|*.json|ทุกไฟล์|*.*", Title = "เลือกไฟล์จาก profiler saveJSON" };
-            if (cands.Count > 0) { d.InitialDirectory = cands[0].DirectoryName; d.FileName = cands[0].Name; }
-            else if (Directory.Exists(FiveM.Paths().App)) d.InitialDirectory = FiveM.Paths().App;
-            if (d.ShowDialog(this) != true) return;
-            string file = d.FileName;
+            if (_profiler != null && _profiler.IsLoaded) { _profiler.Activate(); return; }
+            _profiler = new ProfilerWindow(this, AnalyzeProfile);
+            _profiler.Show();
+        }
+
+        private void AnalyzeProfile(string file)
+        {
             ScriptProfiler.Report rep = null;
             RunBusy("กำลังอ่านไฟล์ profiler...", () => rep = ScriptProfiler.Analyze(file), () =>
             {
                 if (rep == null) return;
                 var f = ScriptProfiler.Findings(rep);
                 Fmo.Log($"profiler: สคริปต์รวม {rep.ScriptMsPerFrame:0.00} ms/เฟรม · หนักสุด {(rep.Resources.Count > 0 ? rep.Resources[0].Name + $" {rep.Resources[0].MsPerFrame:0.00} ms/เฟรม" : "-")}", LogLevel.OK);
+                var r = rep;
                 Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    var w = new FindingsWindow(this, "สคริปต์ไหนกิน FPS", f,
+                    new FindingsWindow(this, "สคริปต์ไหนกิน FPS", f,
                         "จาก FiveM profiler — ms/เฟรม = เวลาที่ resource ใช้ต่อ 1 เฟรม (60 FPS มีเวลาเฟรมละ 16.7 ms) · เกณฑ์ 'ควรดู' ≥ 0.5 ms และ 'ควรแก้' ≥ 2 ms เป็นเกณฑ์ของ FrameX",
-                        rep.Resources.Count > 0 ? "คัดลอกส่งแอดมิน" : null, "ปิด");
-                    if (w.ShowDialog() != true) return;
-                    try { Clipboard.SetText(ScriptProfiler.AdminText(rep)); Fmo.Log("คัดลอกรายงาน profiler แล้ว — วางใน Discord ได้เลย", LogLevel.OK); }
-                    catch (Exception ex) { Fmo.Log("คัดลอกไม่ได้: " + ex.Message, LogLevel.WARN); }
-                }), DispatcherPriority.Background);
+                        null, "ปิด", r.Resources.Count > 0 ? "คัดลอกส่งแอดมิน" : null, () => ScriptProfiler.AdminText(r)).Show()), DispatcherPriority.Background);
             }, showLog: false);
         }
 
@@ -1116,40 +1438,35 @@ namespace FrameX.Ui
 
         private void FpsCapAsk(int cap, string why)
         {
-            if (!(Fmo.Win.Gpu ?? "").ToUpperInvariant().Contains("NVIDIA"))
-            {
-                ThaiBox.Show(this, $"แนะนำจำกัด FPS ที่ {(cap > 0 ? cap.ToString(CultureInfo.InvariantCulture) : "?")}\n{why}\n\nการ์ดจอนี้ FrameX ตั้งให้เองไม่ได้ — ตั้งเองตามนี้:\n{FpsCap.ManualSteps(cap)}", Fmo.Brand, MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-            string v = InputWindow.Ask(this, "จำกัด FPS ให้นิ่ง", why + "\n\nใส่ FPS ที่ต้องการ (0 = ไม่จำกัด) — ตั้งเป็น Max Frame Rate ในโปรไฟล์ NVIDIA ของ FiveM (ผ่าน NVIDIA Profile Inspector) มีผลเมื่อเปิด FiveM ครั้งถัดไป",
-                cap > 0 ? cap.ToString(CultureInfo.InvariantCulture) : "");
-            if (v == null) return;
-            if (!int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out int fps) || fps < 0 || fps > Nvidia.FrlMax) { Fmo.Log($"ค่า FPS ต้องเป็นตัวเลข 0-{Nvidia.FrlMax}", LogLevel.WARN); return; }
-            if (fps > 0 && fps < 30 && !Confirm($"จำกัดที่ {fps} FPS ต่ำมาก — แน่ใจไหม?")) return;
+            bool nvidia = (Fmo.Win.Gpu ?? "").ToUpperInvariant().Contains("NVIDIA");
             var row = _rows.First(r => r.T.Id == "gpu.nvidia");
+            var w = new FpsCapWindow(this, cap, why, nvidia, row.P.Str("ProfileName") ?? "FiveM", Nvidia.FrlMax);
+            if (w.ShowDialog() != true || !nvidia) return;
+            int fps = w.Fps;
             var p = row.P.Clone(); p["MaxFps"] = (long)fps;
-            if (!Confirm($"ตั้ง Max Frame Rate = {(fps == 0 ? "ไม่จำกัด" : fps + " FPS")} ในโปรไฟล์ NVIDIA ของ FiveM?\n\nจะอัปเดตโปรไฟล์ '{p.Str("ProfileName")}' พร้อมค่าอื่นของ gpu.nvidia ตามที่ตั้งไว้ในโปรแกรม (Prefer max performance / Low latency / Texture filter)\nย้อนกลับ: ตั้งใหม่เป็น 0 หรือลบโปรไฟล์ใน NVIDIA Profile Inspector")) return;
             row.P["MaxFps"] = (long)fps;
             MarkCustom();
             if (_sel == row) ShowDetail(row);
             string res = null;
             RunBusy("กำลังตั้ง Max Frame Rate...", () => { Tools.EnsureNpi(Confirm); res = Engine.RunSingle("gpu.nvidia", p, false); }, () =>
             {
-                if (res == "OK") Fmo.Log(fps == 0 ? "ยกเลิกการจำกัด FPS แล้ว" : $"จำกัด FPS ที่ {fps} แล้ว — เปิด FiveM ใหม่เพื่อให้มีผล", LogLevel.OK);
+                if (res == "OK") Notify(fps == 0 ? "ยกเลิกการจำกัด FPS แล้ว" : $"จำกัด FPS ที่ {fps} แล้ว — เปิด FiveM ใหม่เพื่อให้มีผล", LogLevel.OK);
+                else if (res != null) { ShowLog(); Notify("ตั้ง Max Frame Rate ไม่สำเร็จ — ดูสาเหตุในแท็บ บันทึก", LogLevel.WARN, log: false); }
                 SaveLast();
+                Dispatcher.BeginInvoke(new Action(CheckStatus), DispatcherPriority.Background);
             });
         }
 
         private void ModsOff()
         {
             var mods = FiveMInsight.ModsState();
-            if (mods.Active == 0) { Fmo.Log("ไม่มี mods ในโฟลเดอร์ FiveM.app\\mods", LogLevel.WARN); return; }
+            if (mods.Active == 0) { Notify("ไม่มี mods ในโฟลเดอร์ FiveM.app\\mods", LogLevel.INFO); return; }
             string list = string.Join("\n", mods.Files.Take(8).Select(x => $"• {x.name} ({x.bytes / 1048576.0:0} MB)")) + (mods.Files.Count > 8 ? $"\n… และอีก {mods.Files.Count - 8} รายการ" : "");
-            if (!Confirm($"ย้าย mods ฝั่ง client {mods.Active} รายการ ({mods.ActiveBytes / 1073741824.0:0.0} GB) ไปพักไว้?\n\n{list}\n\nไม่ลบ — เปิดคืนได้จากเมนูเดิม · ต้องปิด FiveM ก่อน")) return;
-            RunBusy("กำลังปิด mods...", () => FiveMInsight.SetMods(false));
+            if (!Confirm($"ย้าย mods ฝั่ง client {mods.Active} รายการ ({mods.ActiveBytes / 1073741824.0:0.0} GB) ไปพักไว้?\n\n{list}\n\nไม่ลบ — เปิดคืนได้ที่หน้า เครื่องมือ · ต้องปิด FiveM ก่อน", "ย้าย mods ออก")) return;
+            RunBusy("กำลังปิด mods...", () => FiveMInsight.SetMods(false), () => Notify("ปิด mods แล้ว — เปิดคืนได้ที่หน้า เครื่องมือ > FiveM", LogLevel.OK, log: false));
         }
 
-        /// <summary>เมนูกระจกมืด (ContextMenu อยู่นอก visual tree ของหน้าต่าง ต้องใส่ธีมเอง)</summary>
+        /// <summary>เมนูกระจกมืด (ContextMenu อยู่นอก visual tree ของหน้าต่าง ต้องใส่ธีมเอง) — ใช้กับเมนูคลิกขวาของแถว</summary>
         private ContextMenu NewMenu()
         {
             var m = new ContextMenu { FontFamily = Theme.Font, FontSize = 13 };
@@ -1158,206 +1475,209 @@ namespace FrameX.Ui
             return m;
         }
 
-        /// <summary>หัวข้อกลุ่มในเมนู (กดไม่ได้)</summary>
-        private static MenuItem Head(string text) => new MenuItem { Header = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Theme.Accent, Margin = new Thickness(0, 2, 0, -2) }, IsHitTestVisible = false, Focusable = false, MinHeight = 0 };
+        // ================================================================ หน้าเครื่องมือ (แทนเมนูยาว)
+        private static ToolsPage.Tool Tool(string icon, string title, string desc, Action run, string keywords = null, bool primary = false, string badge = null) =>
+            new ToolsPage.Tool { Icon = icon, Title = title, Desc = desc, Run = run, Keywords = keywords, Primary = primary, Badge = badge };
 
-        private ContextMenu ToolsMenu()
+        private ToolsPage.Tool Choice(string icon, string title, string desc, params (string label, Action run)[] choices) =>
+            new ToolsPage.Tool { Icon = icon, Title = title, Desc = desc, Choices = choices.Where(c => c.label != null).Select(c => new KeyValuePair<string, Action>(c.label, () => Guard(c.run))).ToList() };
+
+        private static ToolsPage.Tool Switch(string icon, string title, string desc, bool on, Action<bool> set, string badge = null) =>
+            new ToolsPage.Tool { Icon = icon, Title = title, Desc = desc, On = on, Toggle = set, Badge = badge };
+
+        /// <summary>การ์ดทั้งหมดของหน้าเครื่องมือ (สร้างใหม่ทุกครั้งที่เปิดหน้า — สถานะเป็นค่าปัจจุบัน)</summary>
+        private List<ToolsPage.Group> ToolGroups()
         {
-            var m = NewMenu();
-            var health = MI("★ สุขภาพเครื่อง — สรุปทุกอย่างในหน้าเดียว", ShowHealth);
-            health.FontWeight = FontWeights.SemiBold;
-            m.Items.Add(health);
-            m.Items.Add(new Separator()); m.Items.Add(Head("ตรวจ / วิเคราะห์"));
-            m.Items.Add(MI("ตรวจเครื่อง + แนะนำ tweak ตามสเปก", ShowDiagnostics));
-            m.Items.Add(MI("ตรวจ crash ของ FiveM (30 วันล่าสุด)", () => { List<Finding> f = null; RunBusy("กำลังวิเคราะห์ crash...", () => f = Doctor.Crashes(30), () => ShowFindings("Crash ของ FiveM", f, "จาก Windows Event Log (process ที่ล่ม + module ที่ทำให้ล่ม), TDR/WHEA และ log ของ FiveM")); }));
-            m.Items.Add(MI("ตรวจค่าที่ Windows เปลี่ยนกลับ", () => CheckDrift(quietIfNone: false)));
-            m.Items.Add(MI("วิเคราะห์เซิร์ฟ: กระตุกเพราะเครื่องหรือเซิร์ฟ / เวลาเข้า", () =>
-            {
-                List<Finding> f = null;
-                RunBusy("กำลังอ่าน log ของ FiveM...", () => f = FiveMInsight.ServerFindings(30), () => ShowFindings("วิเคราะห์เซิร์ฟ (30 วัน)", f,
-                    "อ่านจาก log ของ FiveM: เวลาเข้าเซิร์ฟแต่ละขั้น, SCRIPT ERROR แยก resource, เกมค้างเพราะสคริปต์, asset ที่โหลดระหว่างเล่น และไฟล์ที่ดาวน์โหลดจากเซิร์ฟไม่สำเร็จ"));
-            }));
-            m.Items.Add(MI("คัดลอกรายงานส่งแอดมินเซิร์ฟ (วางใน Discord ได้เลย)", CopyAdmin));
-            m.Items.Add(MI("รวมไฟล์ crash เป็น zip บน Desktop (ส่งแอดมิน/ทีม FiveM)", MakeBundle));
-            m.Items.Add(MI("ตรวจโปรแกรมที่ชนกับ FiveM (crash / FPS ตก / Wi-Fi)", () =>
-            {
-                List<Finding> f = null;
-                RunBusy("กำลังตรวจโปรแกรมที่เปิดอยู่...", () => f = Conflicts.Scan(), () => ShowFindings("โปรแกรมที่ชนกับ FiveM", f, "ตรวจจากโปรแกรมที่เปิดอยู่ตอนนี้ — เปิดโปรแกรมที่ใช้ตอนเล่นตามปกติก่อนตรวจ"), showLog: false);
-            }));
-            m.Items.Add(MI("สรุปการเล่นจริงล่าสุด (เก็บโดย Auto mode)", () => { List<Finding> f = null; RunBusy("กำลังอ่านสรุปการเล่น...", () => f = PlayStats.Recurring(), () => ShowFindings("สรุปการเล่นจริง", f, "Auto mode เก็บ FPS / VRAM / ความร้อน / NUI / DPC ทุกครั้งที่เล่นเกิน 3 นาที แล้วหาปัญหาที่เกิดซ้ำ")); }));
-            m.Items.Add(MI("จัดการ Startup apps", () => new StartupWindow(this).ShowDialog()));
-            m.Items.Add(new Separator()); m.Items.Add(Head("วัดผล / ทดสอบ"));
-            var fpsHist = MI("★ ประวัติ FPS จากการเล่นจริง — แยกเซิร์ฟ / หลังอัปเดต driver / หลังปรับ tweak", ShowFpsHistory);
-            fpsHist.FontWeight = FontWeights.SemiBold;
-            m.Items.Add(fpsHist);
-            m.Items.Add(MI("ทำไมเกมสะดุด — โปรแกรม/driver ที่แย่งเครื่องตอนกระตุก (จากการเล่นจริง)", ShowStutter));
-            m.Items.Add(MI("จำกัด FPS ให้นิ่ง — แนะนำค่าตามจอ + FPS ที่เครื่องทำได้จริง...", FpsCapTool));
-            m.Items.Add(MI("วัด FPS ก่อนปรับ (3 รอบ × 40 วินาที)", () => Bench("before", 3, 40)));
-            m.Items.Add(MI("วัด FPS หลังปรับ (3 รอบ × 40 วินาที)", () => Bench("after", 3, 40)));
-            m.Items.Add(MI("วัด FPS กำหนดชื่อเอง...", () =>
-            {
-                string l = InputWindow.Ask(this, "วัด FPS", "ชื่อการวัด (เช่น hags-on, 1440p, server-x) — จะเทียบกับการวัดครั้งก่อนให้อัตโนมัติ", "test");
-                if (!string.IsNullOrWhiteSpace(l)) Bench(l, 3, 40);
-            }));
-            m.Items.Add(MI("A/B test tweak ทีละตัว...", AbTest));
-            m.Items.Add(MI("Live monitor (GPU / VRAM / CPU / ความร้อน)", () => new MonitorWindow(this).Show()));
-            m.Items.Add(MI("ทดสอบ ping ไปเซิร์ฟเวอร์...", NetTest));
-            m.Items.Add(MI("ทดสอบความเร็ว DNS + เลือกตัวที่เร็วที่สุด", DnsTest));
-            m.Items.Add(MI("สร้างรายงาน HTML", () => { string f = null; RunBusy("กำลังสร้างรายงาน...", () => f = Tools.Report(), () => { if (f != null) Process.Start(new ProcessStartInfo(f) { UseShellExecute = true }); }); }));
-            m.Items.Add(new Separator()); m.Items.Add(Head("เซิร์ฟ"));
-            var srv = MI("★ เซิร์ฟของฉัน — ตั้งกราฟิกตามเซิร์ฟแล้วเข้าเลย", () => new ServerWindow(this, PlayServer).Show());
-            srv.FontWeight = FontWeights.SemiBold;
-            m.Items.Add(srv);
-            m.Items.Add(MI("สคริปต์ไหนของเซิร์ฟกิน FPS — อ่านผล FiveM profiler (F8)...", ProfilerTool));
-            m.Items.Add(new Separator()); m.Items.Add(Head("พลังงาน"));
-            string curPlan = null;
-            try { curPlan = PowerPlans.List().FirstOrDefault(x => x.Active)?.Name; } catch { }
-            m.Items.Add(MI("เลือก Power plan..." + (curPlan != null ? $"  (ใช้อยู่: {curPlan})" : ""), ShowPower));
-
-            m.Items.Add(new Separator()); m.Items.Add(Head("ระหว่างเล่น"));
+            Action G(Action a) => () => Guard(a);
+            var groups = new List<ToolsPage.Group>();
             var ap = AutoPlay.Load();
             bool watchOn = false; try { watchOn = Tasks.Exists(Fmo.TaskFolder, Catalog.TaskAutoBoost); } catch { }
-            string needWatch = watchOn ? "" : "  (ต้องเปิด Auto mode)";
-            void Toggle(string text, bool on, Action<AutoPlay.Settings> flip)
-            {
-                m.Items.Add(MI((on ? "✓ " : "    ") + text + needWatch, () =>
-                {
-                    var s = AutoPlay.Load(); flip(s);
-                    AutoPlay.Save(s);
-                    Fmo.Log(text + ": " + (on ? "ปิด" : "เปิด") + (watchOn ? "" : " — จะทำงานเมื่อเปิด Auto mode (รายการ auto.watch)"), LogLevel.OK);
-                }));
-            }
-            Toggle("แจ้งสรุปหลังเล่นจบ (FPS / ความร้อน / VRAM / ปัญหา)", ap.Summary, s => s.Summary = !s.Summary);
-            Toggle("พัก Windows Update/ดาวน์โหลดเบื้องหลังระหว่างเล่น", ap.PauseUpdates, s => s.PauseUpdates = !s.PauseUpdates);
-            Toggle("driver การ์ดจอเปลี่ยน → ล้าง shader cache + cache FiveM ให้", ap.DriverWatch, s => s.DriverWatch = !s.DriverWatch);
-            bool ov = OverlayEnabled;
-            m.Items.Add(MI((ov ? "✓ " : "    ") + "แสดง FPS / อุณหภูมิมุมจอระหว่างเล่น (โหมด Borderless)", () => SetOverlay(!ov)));
-            if (!FrameMeter.Available)
-                m.Items.Add(MI("    ดาวน์โหลด PresentMon ของ Intel (จำเป็นสำหรับตัวเลข FPS)", () => RunBusy("ดาวน์โหลด PresentMon...", () => Tools.EnsurePresentMon(Confirm))));
-            m.Items.Add(new Separator()); m.Items.Add(Head("กราฟิกในเกม (gta5_settings.xml)"));
-            var gadv = MI("★ แนะนำการตั้งค่ากราฟิกในเกม — ทีละรายการตามเครื่องนี้", ShowGfxAdvice);
-            gadv.FontWeight = FontWeights.SemiBold;
-            m.Items.Add(gadv);
-            // ไม่ใช้เมนูย่อย: เครื่องที่ตั้ง MenuShowDelay=0 (tweak sys.visual) เมนูย่อยจะปิดทันทีเมื่อเมาส์แฉลบผ่านรายการอื่น
-            var gfx = m;
-            foreach (var pr in new[] { "Auto", "FPS", "Competitive", "Balanced" })
-                gfx.Items.Add(MI((pr == "Auto" ? "อัตโนมัติ (ตาม VRAM + ความละเอียดจอ)" : pr), () =>
-                {
-                    string extra = "";
-                    if (pr == "Auto") { var (ap, tex, why) = Graphics.AutoPick(); extra = $"\n\n{why}\n→ ใช้ profile {ap}, TextureQuality {(tex == 0 ? "Normal" : tex == 1 ? "High" : "Very High")}"; }
-                    if (Confirm($"ตั้งกราฟิก FiveM เป็น '{pr}'? (backup ไฟล์เดิมอัตโนมัติ){extra}")) RunSingleTool("fivem.graphics", new JObj { ["Profile"] = pr }, "กำลังปรับกราฟิก...");
-                }));
-            m.Items.Add(new Separator()); m.Items.Add(Head("ล้างไฟล์ / FiveM"));
-            var junk = MI("★ เคลียร์ขยะ — สแกนดูขนาดก่อน แล้วเลือกเองว่าจะลบอะไร", () => new JunkWindow(this).ShowDialog());
-            junk.FontWeight = FontWeights.SemiBold;
-            m.Items.Add(junk);
-            m.Items.Add(MI("ล้าง Cache FiveM", () => RunSingleTool("fivem.cache", _rows.First(r => r.T.Id == "fivem.cache").P.Clone(), "กำลังล้าง cache...")));
-            m.Items.Add(MI("ล้างไฟล์ build เก่าของ FiveM (game-storage)", CleanBuilds));
-            m.Items.Add(MI("ล้าง NUI storage ของเซิร์ฟที่ไม่ได้เข้าเกิน 30 วัน", CleanNuiOld));
-            var (plugOn, plugOff) = FiveMInsight.PluginsState();
-            if (plugOn > 0) m.Items.Add(MI($"ปิด ReShade/ENB (plugins {plugOn} รายการ — ย้ายออก ไม่ลบ)", () => { if (Confirm("ย้ายไฟล์ใน FiveM.app\\plugins ไปพักไว้ (เปิดคืนได้จากเมนูเดิม)?\nต้องปิด FiveM ก่อน")) RunBusy("กำลังปิด plugins...", () => FiveMInsight.SetPlugins(false)); }));
-            if (plugOff > 0) m.Items.Add(MI($"เปิด ReShade/ENB คืน ({plugOff} รายการ)", () => RunBusy("กำลังเปิด plugins...", () => FiveMInsight.SetPlugins(true))));
+            string needWatch = watchOn ? null : "ต้องเปิด Auto mode";
+
+            groups.Add(new ToolsPage.Group("FPS และการกระตุก", "จากการเล่นจริง — Auto mode (รายการ auto.watch) เก็บให้ทุกครั้งที่เล่นเกิน 3 นาที" + (FrameMeter.Available ? "" : " · ตัวเลข FPS ต้องมี PresentMon (ดูกลุ่ม ระหว่างเล่น)"))
+                .Add(Tool("", "ประวัติ FPS", "กราฟ FPS ทุกครั้งที่เล่น แยกเซิร์ฟ · ก่อน/หลังอัปเดต driver หรือเปลี่ยน tweak", G(ShowFpsHistory), "fps history กราฟ", true, needWatch))
+                .Add(Tool("", "ทำไมเกมสะดุด", "โปรแกรม / driver / VRAM / ความร้อนที่เกิดพร้อมกับเฟรมกระตุก", G(ShowStutter), "stutter กระตุก lag", false, needWatch))
+                .Add(Tool("", "สคริปต์ไหนของเซิร์ฟกิน FPS", "อ่านผล FiveM profiler (F8) แล้วสรุปให้ คัดลอกส่งแอดมินได้", G(ProfilerTool), "profiler script resource แอดมิน"))
+                .Add(Tool("", "จำกัด FPS ให้นิ่ง", "แนะนำค่าตามจอและ FPS ที่เครื่องทำได้จริง (ตั้งให้อัตโนมัติบนการ์ด NVIDIA)", G(FpsCapTool), "fps cap limit max frame rate nvidia"))
+                .Add(Tool("", "สรุปการเล่นจริง", "ปัญหาที่เกิดซ้ำ: FPS / VRAM / ความร้อน / NUI / DPC", G(() => { List<Finding> f = null; RunBusy("กำลังอ่านสรุปการเล่น...", () => f = PlayStats.Recurring(), () => ShowFindings("สรุปการเล่นจริง", f, "Auto mode เก็บ FPS / VRAM / ความร้อน / NUI / DPC ทุกครั้งที่เล่นเกิน 3 นาที แล้วหาปัญหาที่เกิดซ้ำ"), showLog: false); }), "play stats vram", false, needWatch))
+                .Add(Tool("", "Live monitor", "GPU / VRAM / CPU / ความร้อนแบบสด เปิดค้างไว้ระหว่างเล่นได้", G(() => new MonitorWindow(this).Show()), "monitor gpu cpu temp อุณหภูมิ")));
+
+            groups.Add(new ToolsPage.Group("ตรวจเครื่อง")
+                .Add(Tool("", "สุขภาพเครื่อง", "สรุปทุกอย่างในหน้าเดียว เรียงตามความด่วน พร้อมปุ่มแก้", G(ShowHealth), "health ตรวจ", true))
+                .Add(Tool("", "ตรวจเครื่อง + แนะนำ tweak", "ดูสเปกแล้วติ๊กชุดที่เหมาะให้ (ยังไม่แก้เครื่อง)", G(ShowDiagnostics), "diagnostics แนะนำ"))
+                .Add(Tool("", "Crash ของ FiveM", "30 วันล่าสุด: process ที่ล่ม + module ที่ทำให้ล่ม, TDR / WHEA", G(() => { List<Finding> f = null; RunBusy("กำลังวิเคราะห์ crash...", () => f = Doctor.Crashes(30), () => ShowFindings("Crash ของ FiveM", f, "จาก Windows Event Log (process ที่ล่ม + module ที่ทำให้ล่ม), TDR/WHEA และ log ของ FiveM"), showLog: false); }), "crash ล่ม หลุด"))
+                .Add(Tool("", "ค่าที่ Windows เปลี่ยนกลับ", "tweak ที่ถูกคืนค่าหลัง Windows Update / ลง driver ใหม่", G(() => CheckDrift(quietIfNone: false)), "drift update"))
+                .Add(Tool("", "โปรแกรมที่ชนกับ FiveM", "ตัวที่ทำให้ crash / FPS ตก / Wi-Fi หลุด (ตรวจจากที่เปิดอยู่ตอนนี้)", G(() => { List<Finding> f = null; RunBusy("กำลังตรวจโปรแกรมที่เปิดอยู่...", () => f = Conflicts.Scan(), () => ShowFindings("โปรแกรมที่ชนกับ FiveM", f, "ตรวจจากโปรแกรมที่เปิดอยู่ตอนนี้ — เปิดโปรแกรมที่ใช้ตอนเล่นตามปกติก่อนตรวจ"), showLog: false); }), "conflict overlay antivirus"))
+                .Add(Tool("", "โปรแกรมเปิดพร้อม Windows", "เลือกเปิด/ปิดทีละตัว (Startup apps)", G(() => new StartupWindow(this).ShowDialog()), "startup boot"))
+                .Add(Tool("", "ความเข้ากันได้ของเครื่องนี้", "จำลองทุก tweak (ไม่แก้เครื่อง) — ส่งผลให้ผู้พัฒนาถ้ามีรายการผิดพลาด", G(CompatCheck), "compat ทดสอบ")));
+
+            groups.Add(new ToolsPage.Group("วัดผล", "เปิด FiveM เข้าเซิร์ฟ แล้วยืนจุดเดิม/ขับเส้นทางเดิมทุกรอบ — กด หยุด ระหว่างวัดได้")
+                .Add(Choice("", "วัด FPS (3 รอบ × 40 วินาที)", "เทียบก่อน/หลังปรับ พร้อม GPU / VRAM / ความร้อน / DPC",
+                    ("ก่อนปรับ", () => Bench("before", 3, 40)), ("หลังปรับ", () => Bench("after", 3, 40)),
+                    ("ตั้งชื่อเอง…", () => { string l = InputWindow.Ask(this, "วัด FPS", "ชื่อการวัด (เช่น hags-on, 1440p, server-x) — จะเทียบกับการวัดครั้งก่อนให้อัตโนมัติ", "test", s => s == "" ? "ใส่ชื่อการวัด" : null, "เริ่มวัด"); if (l != null) Bench(l, 3, 40); })))
+                .Add(Tool("", "A/B test ทีละ tweak", "สลับเปิด/ปิดระหว่างเล่น แล้วบอกว่าช่วยจริงไหม", G(AbTest), "ab test เทียบ"))
+                .Add(Tool("", "ทดสอบ ping ไปเซิร์ฟ", "ping / jitter / packet loss ไปยัง IP หรือ cfx.re/join", G(NetTest), "ping network เน็ต"))
+                .Add(Tool("", "ความเร็ว DNS", "วัด DNS แต่ละเจ้า แล้วเลือกตัวที่เร็วที่สุดให้", G(DnsTest), "dns เน็ต"))
+                .Add(Tool("", "รายงาน HTML", "สรุปเครื่อง + ผลวัดทั้งหมดในไฟล์เดียว", G(() => { string f = null; RunBusy("กำลังสร้างรายงาน...", () => f = Tools.Report(), () => { if (f != null) Process.Start(new ProcessStartInfo(f) { UseShellExecute = true }); }); }), "report")));
+
+            var fivem = new ToolsPage.Group("เซิร์ฟ และ FiveM")
+                .Add(Tool("", "เซิร์ฟของฉัน", "บันทึกเซิร์ฟที่เล่นบ่อย ตั้งกราฟิกตามเซิร์ฟแล้วเข้าเลย", G(() => new ServerWindow(this, PlayServer).Show()), "server เซิร์ฟ", true))
+                .Add(Tool("", "แนะนำกราฟิกในเกม", "ทีละรายการตามเครื่องนี้ (gta5_settings.xml) — ชื่อตรงกับเมนูในเกม", G(ShowGfxAdvice), "graphics กราฟิก settings", true))
+                .Add(Choice("", "กราฟิกสำเร็จรูป", "ตั้ง gta5_settings.xml ทั้งชุด (backup ไฟล์เดิมอัตโนมัติ · ต้องปิดเกม)",
+                    new[] { "Auto", "FPS", "Competitive", "Balanced" }.Select(pr => (pr == "Auto" ? "อัตโนมัติ" : pr, (Action)(() => GfxPreset(pr)))).ToArray()))
+                .Add(Tool("", "วิเคราะห์เซิร์ฟ", "กระตุกเพราะเครื่องหรือเซิร์ฟ · เวลาเข้าเซิร์ฟ · SCRIPT ERROR (30 วัน)", G(() => { List<Finding> f = null; RunBusy("กำลังอ่าน log ของ FiveM...", () => f = FiveMInsight.ServerFindings(30), () => ShowFindings("วิเคราะห์เซิร์ฟ (30 วัน)", f, "อ่านจาก log ของ FiveM: เวลาเข้าเซิร์ฟแต่ละขั้น, SCRIPT ERROR แยก resource, เกมค้างเพราะสคริปต์, asset ที่โหลดระหว่างเล่น และไฟล์ที่ดาวน์โหลดจากเซิร์ฟไม่สำเร็จ"), showLog: false); }), "server log loading"))
+                .Add(Tool("", "คัดลอกรายงานส่งแอดมิน", "วางใน Discord ของเซิร์ฟได้เลย (ไม่มี IP / ชื่อบัญชี)", G(CopyAdmin), "admin discord"))
+                .Add(Tool("", "รวมไฟล์ crash เป็น zip", "บน Desktop สำหรับส่งแอดมิน / ทีม FiveM", G(MakeBundle), "crash zip dump"));
+            int plugOn = 0, plugOff = 0; try { (plugOn, plugOff) = FiveMInsight.PluginsState(); } catch { }
+            if (plugOn > 0 || plugOff > 0)
+                fivem.Add(Choice("", "ReShade / ENB", plugOn > 0 ? $"plugins {plugOn} รายการ — ปิดเพื่อเทียบ FPS (ย้ายออก ไม่ลบ)" : $"ปิดไว้ {plugOff} รายการ",
+                    (plugOn > 0 ? "ปิด (ย้ายออก)" : null, () => { if (Confirm("ย้ายไฟล์ใน FiveM.app\\plugins ไปพักไว้?\n\nไม่ลบ — เปิดคืนได้ที่การ์ดเดิม · ต้องปิด FiveM ก่อน", "ย้ายออก")) RunBusy("กำลังปิด plugins...", () => FiveMInsight.SetPlugins(false), () => Notify("ปิด ReShade/ENB แล้ว", LogLevel.OK, log: false)); }),
+                    (plugOff > 0 ? $"เปิดคืน ({plugOff})" : null, () => RunBusy("กำลังเปิด plugins...", () => FiveMInsight.SetPlugins(true), () => Notify("เปิด ReShade/ENB คืนแล้ว", LogLevel.OK, log: false)))));
             FiveMInsight.ModsInfo mods = null;
             try { mods = FiveMInsight.ModsState(); } catch { }
-            if (mods != null && mods.Active > 0) m.Items.Add(MI($"ปิด mods ฝั่ง client ({mods.Active} รายการ {mods.ActiveBytes / 1073741824.0:0.0} GB — ย้ายออก ไม่ลบ)", ModsOff));
-            if (mods != null && mods.Disabled > 0) m.Items.Add(MI($"เปิด mods คืน ({mods.Disabled} รายการ)", () => RunBusy("กำลังเปิด mods...", () => FiveMInsight.SetMods(true))));
-            string curCh = FiveMInsight.Channel() as string ?? "";
-            var chMenu = m;
-            m.Items.Add(new Separator()); m.Items.Add(Head("FiveM Update channel"));
-            foreach (var ch in new[] { "production", "beta", "canary" })
-                chMenu.Items.Add(MI((ch == curCh ? "✓ " : "") + ch + (ch == "production" ? " (เสถียร — แนะนำ)" : ch == "canary" ? " (ทดสอบรายวัน)" : ""), () =>
+            if (mods != null && (mods.Active > 0 || mods.Disabled > 0))
+                fivem.Add(Choice("", "Mods ฝั่ง client", mods.Active > 0 ? $"{mods.Active} รายการ ({mods.ActiveBytes / 1073741824.0:0.0} GB) — ปิดเพื่อเทียบ FPS (ย้ายออก ไม่ลบ)" : $"ปิดไว้ {mods.Disabled} รายการ",
+                    (mods.Active > 0 ? "ปิด mods" : null, ModsOff),
+                    (mods.Disabled > 0 ? $"เปิดคืน ({mods.Disabled})" : null, () => RunBusy("กำลังเปิด mods...", () => FiveMInsight.SetMods(true), () => Notify("เปิด mods คืนแล้ว", LogLevel.OK, log: false)))));
+            string curCh = ""; try { curCh = FiveMInsight.Channel() as string ?? ""; } catch { }
+            fivem.Add(Choice("", "FiveM Update channel", "ตอนนี้: " + (curCh == "" ? "ไม่ทราบ" : curCh) + " · production = เสถียร (แนะนำ) · canary = ทดสอบรายวัน",
+                new[] { "production", "beta", "canary" }.Select(ch => ((ch == curCh ? "✓ " : "") + ch, (Action)(() =>
                 {
-                    if (Confirm($"เปลี่ยน FiveM เป็นช่อง '{ch}'?\nต้องปิด FiveM ก่อน — FiveM จะอัปเดต/ดาวน์เกรดเองตอนเปิดครั้งถัดไป (backup CitizenFX.ini อัตโนมัติ)"))
-                        RunSingleTool("fivem.channel", new JObj { ["Channel"] = ch }, "กำลังเปลี่ยน update channel...");
-                }));
-            m.Items.Add(new Separator()); m.Items.Add(Head("ตั้งค่าโปรแกรม"));
-            m.Items.Add(MI("ดาวน์โหลด NVIDIA Profile Inspector", () => RunBusy("ดาวน์โหลด...", () => Tools.EnsureNpi(Confirm))));
-            m.Items.Add(MI("ตั้งโฟลเดอร์ FiveM...", PickFiveM));
+                    if (ch == curCh) { Notify("ใช้ช่อง " + ch + " อยู่แล้ว", LogLevel.INFO, log: false); return; }
+                    if (Confirm($"เปลี่ยน FiveM เป็นช่อง '{ch}'?\n\nต้องปิด FiveM ก่อน — FiveM จะอัปเดต/ดาวน์เกรดเองตอนเปิดครั้งถัดไป (backup CitizenFX.ini อัตโนมัติ)", "เปลี่ยนเป็น " + ch))
+                        RunSingleTool("fivem.channel", new JObj { ["Channel"] = ch }, "กำลังเปลี่ยน update channel...", "เปลี่ยนเป็นช่อง " + ch + " แล้ว");
+                }))).ToArray()));
+            groups.Add(fivem);
+
+            groups.Add(new ToolsPage.Group("ล้างไฟล์")
+                .Add(Tool("", "ล้างขยะ", "สแกนดูขนาดก่อน แล้วเลือกเองว่าจะลบอะไร", G(() => new JunkWindow(this).ShowDialog()), "junk clean cache temp เคลียร์", true))
+                .Add(Tool("", "ล้าง Cache FiveM", "แก้โหลดค้าง / ภาพเพี้ยน — เข้าเซิร์ฟครั้งถัดไปจะโหลดนานขึ้น", G(() => { if (Confirm("ล้าง Cache FiveM?\n\nต้องปิดเกมก่อน — เข้าเซิร์ฟครั้งถัดไปจะโหลดนานขึ้น", "ล้าง cache")) RunSingleTool("fivem.cache", _rows.First(r => r.T.Id == "fivem.cache").P.Clone(), "กำลังล้าง cache...", "ล้าง Cache FiveM แล้ว"); }), "cache"))
+                .Add(Tool("", "ล้างไฟล์ build เก่าของ FiveM", "game-storage ของ build ที่ไม่ได้ใช้แล้ว (ไฟล์ที่ใช้อยู่ไม่ถูกลบ)", G(CleanBuilds), "game-storage build"))
+                .Add(Tool("", "ล้าง NUI storage เก่า", "ของเซิร์ฟที่ไม่ได้เข้าเกิน 30 วัน", G(CleanNuiOld), "nui storage")));
+
+            var play = new ToolsPage.Group("ระหว่างเล่น", "สวิตช์ในกลุ่มนี้มีผลทันที" + (watchOn ? "" : " · 3 รายการแรกทำงานเมื่อเปิด Auto mode (รายการ auto.watch ในหมวด อัตโนมัติ)"));
+            void ApSwitch(string icon, string title, string desc, bool on, Action<AutoPlay.Settings, bool> set) =>
+                play.Add(Switch(icon, title, desc, on, v =>
+                {
+                    try { var s = AutoPlay.Load(); set(s, v); AutoPlay.Save(s); Notify(title + ": " + (v ? "เปิด" : "ปิด") + (watchOn ? "" : " — จะทำงานเมื่อเปิด Auto mode"), LogLevel.OK); }
+                    catch (Exception ex) { Notify("บันทึกไม่ได้: " + ex.Message, LogLevel.ERR); }
+                }, needWatch));
+            ApSwitch("", "แจ้งสรุปหลังเล่นจบ", "FPS / ความร้อน / VRAM / ปัญหาที่เจอ", ap.Summary, (s, v) => s.Summary = v);
+            ApSwitch("", "พัก Windows Update ระหว่างเล่น", "พักการดาวน์โหลดเบื้องหลังตอนเปิด FiveM", ap.PauseUpdates, (s, v) => s.PauseUpdates = v);
+            ApSwitch("", "ล้าง cache เมื่อ driver การ์ดจอเปลี่ยน", "ล้าง shader cache + cache FiveM ให้อัตโนมัติ", ap.DriverWatch, (s, v) => s.DriverWatch = v);
+            play.Add(Switch("", "FPS / อุณหภูมิมุมจอ", "แถบเล็กมุมจอระหว่างเล่น (เห็นเฉพาะโหมด Windowed Borderless)", OverlayEnabled, v => Guard(() => SetOverlay(v))));
+            if (!FrameMeter.Available)
+                play.Add(Tool("", "ดาวน์โหลด PresentMon ของ Intel", "จำเป็นสำหรับตัวเลข FPS (ประวัติ FPS / มุมจอ / ทำไมเกมสะดุด)", G(() => RunBusy("ดาวน์โหลด PresentMon...", () => Tools.EnsurePresentMon(Confirm))), "presentmon download"));
+            play.Add(Tool("", "Power plan", _curPlan != null ? "ใช้อยู่: " + _curPlan : "เลือก / เพิ่ม power plan (รวมชุด Atom)", G(ShowPower), "power plan พลังงาน"));
+            groups.Add(play);
+
+            var app = new ToolsPage.Group("โปรแกรม และ backup")
+                .Add(Tool("", "กู้คืน / ย้อนการปรับแต่ง", "เลือกครั้งที่ต้องการย้อน หรือย้อนทั้งหมดกลับเป็นค่าก่อนใช้ FrameX", G(ShowRestore), "restore backup ย้อน undo", true))
+                .Add(Choice("", "โค้ดแชร์ชุดตั้งค่า", "ส่งรายการที่ติ๊กให้เพื่อน (ไม่มี path / ข้อมูลส่วนตัว)", ("คัดลอกของฉัน", CopyShareCode), ("นำเข้าของเพื่อน…", ImportShareCode)))
+                .Add(Choice("", "ไฟล์ config (.json)", "นำเข้า/ส่งออกรายการที่ติ๊กและค่าที่ปรับ", ("นำเข้า…", ImportConfig), ("ส่งออก…", ExportConfig)))
+                .Add(Choice("", "ปุ่มลัด + ค่า FiveM", "สำรอง/คืนค่าตั้งของ FiveM เป็นไฟล์ zip", ("สำรองไว้ที่ Desktop", BackupFiveM), ("คืนจาก zip…", RestoreFiveM)))
+                .Add(Tool("", "โฟลเดอร์ FiveM", "ตอนนี้: " + FiveMFolderText(), G(PickFiveM), "fivem path folder"))
+                .Add(Tool("", "NVIDIA Profile Inspector", "ดาวน์โหลด (ใช้กับรายการ gpu.nvidia และ จำกัด FPS)", G(() => RunBusy("ดาวน์โหลด...", () => Tools.EnsureNpi(Confirm))), "npi nvidia download"));
             if (Fmo.IsInstalledCopy)
             {
-                bool auto = AutoMode.AutoStartEnabled;
-                m.Items.Add(MI((auto ? "✓ " : "") + "เปิด FrameX เองเมื่อเปิดเครื่อง" + (auto ? " (กดเพื่อปิด)" : ""), () =>
+                app.Add(Switch("", "เปิด FrameX เองเมื่อเปิดเครื่อง", "ให้ Auto mode / แถบมุมจอ ทำงานโดยไม่ต้องเปิดเอง", AutoMode.AutoStartEnabled, v =>
                 {
-                    try { AutoMode.SetAutoStart(!auto); }
-                    catch (Exception ex) { Fmo.Log("ตั้งค่าเปิดเองเมื่อเปิดเครื่องไม่ได้: " + Engine.Unwrap(ex).Message, LogLevel.ERR); }
+                    try { AutoMode.SetAutoStart(v); Notify(v ? "จะเปิด FrameX เองเมื่อเปิดเครื่อง" : "ปิดการเปิดเองเมื่อเปิดเครื่องแล้ว", LogLevel.OK); }
+                    catch (Exception ex) { Notify("ตั้งค่าไม่ได้: " + Engine.Unwrap(ex).Message, LogLevel.ERR); }
                 }));
+                app.Add(Choice("", _update != null ? $"มีเวอร์ชันใหม่ {_update.Version}" : "อัปเดตโปรแกรม", $"ตอนนี้ {Installer.Version}" + (Updater.Repo == null ? " · ยังไม่ได้ตั้งแหล่งอัปเดต" : " · จาก github.com/" + Updater.Repo),
+                    (_update != null ? "อัปเดตเลย" : "ตรวจอัปเดต", () => CheckUpdate(false)),
+                    ("ตั้งแหล่งอัปเดต…", () =>
+                    {
+                        string r = InputWindow.Ask(this, "แหล่งอัปเดต", "GitHub repo ที่ปล่อย FrameX (เช่น myname/framex หรือลิงก์ github.com/...)\nเว้นว่าง = ปิดการตรวจอัปเดต", Updater.Repo ?? "", null, "บันทึก");
+                        if (r != null) { Updater.SetRepo(r); Notify(r == "" ? "ปิดการตรวจอัปเดตแล้ว" : "ตั้งแหล่งอัปเดตแล้ว", LogLevel.OK, log: false); }
+                    })));
             }
+            app.Add(Tool("", "เปิดโฟลเดอร์โปรแกรม", "backup / log / config", G(() => Process.Start(new ProcessStartInfo(Fmo.Root) { UseShellExecute = true })), "folder log"));
             if (Fmo.IsInstalledCopy)
-            {
-                var up = MI(_update != null ? $"★ อัปเดตเป็นเวอร์ชัน {_update.Version} (ตอนนี้ {Installer.Version})" : "ตรวจอัปเดตโปรแกรม" + (Updater.Repo == null ? " (ยังไม่ได้ตั้งแหล่ง)" : ""), () => CheckUpdate(false));
-                if (_update != null) { up.FontWeight = FontWeights.SemiBold; up.Foreground = Theme.Accent; }
-                m.Items.Add(up);
-                m.Items.Add(MI("ตั้งแหล่งอัปเดต (GitHub owner/repo)...", () =>
+                app.Add(Tool("", "ถอนการติดตั้ง FrameX…", "ลบโปรแกรมออกจากเครื่อง (ค่าที่ปรับไว้ไม่ถูกย้อนเอง — ใช้ กู้คืน ก่อนถ้าต้องการ)", G(() =>
                 {
-                    string r = InputWindow.Ask(this, "แหล่งอัปเดต", "GitHub repo ที่ปล่อย FrameX (เช่น myname/framex หรือลิงก์ github.com/...)\nเว้นว่าง = ปิดการตรวจอัปเดต", Updater.Repo ?? "");
-                    if (r != null) Updater.SetRepo(r);
-                }));
-            }
-            m.Items.Add(MI("ตรวจความเข้ากันได้ของเครื่องนี้ (ส่งผลให้ผู้พัฒนา)", CompatCheck));
-            m.Items.Add(new Separator()); m.Items.Add(Head("Backup / Config"));
-            m.Items.Add(MI("กู้คืนจากไฟล์ backup...", () =>
+                    if (!Confirm("ถอนการติดตั้ง FrameX?\n\nค่าที่ปรับไว้กับเครื่องจะยังอยู่ — ถ้าต้องการย้อน ให้ใช้ กู้คืน > ย้อนทั้งหมด ก่อน", "ถอนการติดตั้ง", dangerous: true, icon: MessageBoxImage.Warning)) return;
+                    Process.Start(new ProcessStartInfo(Fmo.ExePath, "/uninstall") { UseShellExecute = false }); Close();
+                }), "uninstall ลบโปรแกรม"));
+            groups.Add(app);
+            return groups;
+        }
+
+        private static string FiveMFolderText()
+        {
+            try { return Fmo.FiveMRoot ?? FiveM.Paths().Root ?? "ไม่พบ — กดเพื่อเลือก FiveM.exe"; } catch { return "ไม่พบ — กดเพื่อเลือก FiveM.exe"; }
+        }
+
+        private void GfxPreset(string pr)
+        {
+            string extra = "";
+            if (pr == "Auto") { var (ap, tex, why) = Graphics.AutoPick(); extra = $"\n\n{why}\n→ ใช้ profile {ap}, TextureQuality {(tex == 0 ? "Normal" : tex == 1 ? "High" : "Very High")}"; }
+            if (FiveM.Running()) { ThaiBox.Show(this, "ปิด FiveM ก่อน — เกมจะเขียนทับค่าตอนปิด", Fmo.Brand, MessageBoxButton.OK, MessageBoxImage.Information); return; }
+            if (Confirm($"ตั้งกราฟิก FiveM เป็น '{(pr == "Auto" ? "อัตโนมัติ" : pr)}'? (backup ไฟล์เดิมอัตโนมัติ){extra}", "ตั้งกราฟิก"))
+                RunSingleTool("fivem.graphics", new JObj { ["Profile"] = pr }, "กำลังปรับกราฟิก...", "ตั้งกราฟิกแล้ว — มีผลเมื่อเปิดเกมครั้งถัดไป");
+        }
+
+        private void ImportConfig()
+        {
+            var d = new Microsoft.Win32.OpenFileDialog { InitialDirectory = Path.Combine(Fmo.Root, "config"), Filter = "config (*.json)|*.json" };
+            if (d.ShowDialog(this) != true) return;
+            LoadConfig(Engine.LoadConfig(d.FileName), null); MarkCustom();
+            Notify($"นำเข้า {Path.GetFileName(d.FileName)} แล้ว — ติ๊กรายการให้แล้ว ยังไม่แก้เครื่อง (กด ใช้ชุด เพื่อใช้)", LogLevel.OK);
+        }
+
+        private void ExportConfig()
+        {
+            var d = new Microsoft.Win32.SaveFileDialog { InitialDirectory = Path.Combine(Fmo.Root, "config"), FileName = "user.json", Filter = "config (*.json)|*.json" };
+            if (d.ShowDialog(this) != true) return;
+            Json.WriteFile(d.FileName, CurrentConfig(Path.GetFileNameWithoutExtension(d.FileName)));
+            Notify("ส่งออก " + d.FileName + " แล้ว", LogLevel.OK);
+        }
+
+        private void BackupFiveM()
+        {
+            string z = null;
+            RunBusy("กำลังสำรองค่า FiveM...", () => z = FiveMSettings.Export(), () =>
             {
-                var d = new Microsoft.Win32.OpenFileDialog { InitialDirectory = Backup.Dir, Filter = "backup (*.json)|backup_*.json;restored_*.json" };
-                if (d.ShowDialog(this) == true && Confirm("กู้คืนจาก " + Path.GetFileName(d.FileName) + " ?")) RestoreFile(d.FileName);
-            }));
-            m.Items.Add(MI("นำเข้า config (.json)...", () =>
-            {
-                var d = new Microsoft.Win32.OpenFileDialog { InitialDirectory = Path.Combine(Fmo.Root, "config"), Filter = "config (*.json)|*.json" };
-                if (d.ShowDialog(this) == true) { LoadConfig(Engine.LoadConfig(d.FileName), null); MarkCustom(); Fmo.Log("นำเข้า " + d.FileName, LogLevel.OK); }
-            }));
-            m.Items.Add(MI("ส่งออก config (.json)...", () =>
-            {
-                var d = new Microsoft.Win32.SaveFileDialog { InitialDirectory = Path.Combine(Fmo.Root, "config"), FileName = "user.json", Filter = "config (*.json)|*.json" };
-                if (d.ShowDialog(this) == true) { Json.WriteFile(d.FileName, CurrentConfig(Path.GetFileNameWithoutExtension(d.FileName))); Fmo.Log("ส่งออก " + d.FileName, LogLevel.OK); }
-            }));
-            m.Items.Add(MI("สำรองปุ่มลัด + ค่า FiveM เป็น zip บน Desktop", () =>
-            {
-                string z = null;
-                RunBusy("กำลังสำรองค่า FiveM...", () => z = FiveMSettings.Export(), () =>
-                {
-                    if (z == null) return;
-                    try { Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + z + "\"") { UseShellExecute = false }); } catch { }
-                });
-            }));
-            m.Items.Add(MI("คืนปุ่มลัด + ค่า FiveM จาก zip...", () =>
-            {
-                var d = new Microsoft.Win32.OpenFileDialog { Title = "เลือกไฟล์สำรองค่า FiveM", Filter = "FiveM settings (*.zip)|*.zip", InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory) };
-                if (d.ShowDialog(this) != true) return;
-                var items = FiveMSettings.Peek(d.FileName);
-                if (items.Count == 0) { ThaiBox.Show(this, "ไฟล์นี้ไม่ใช่ไฟล์สำรองค่า FiveM ของโปรแกรมนี้", Fmo.Brand, MessageBoxButton.OK, MessageBoxImage.Warning); return; }
-                if (!Confirm("คืนค่าเหล่านี้ทับของเดิม? (ไฟล์เดิมถูก backup ย้อนได้ · ต้องปิด FiveM ก่อน)\n\n" + string.Join("\n", items.Select(x => "• " + x)))) return;
-                string f = d.FileName;
-                RunBusy("กำลังคืนค่า FiveM...", () => FiveMSettings.Import(f));
-            }));
-            m.Items.Add(MI("คัดลอกโค้ดแชร์ชุดตั้งค่า (ส่งให้เพื่อน)", CopyShareCode));
-            m.Items.Add(MI("นำเข้าโค้ดแชร์จากเพื่อน...", ImportShareCode));
-            m.Items.Add(MI("เปิดโฟลเดอร์โปรแกรม (backup / log)", () => Process.Start(new ProcessStartInfo(Fmo.Root) { UseShellExecute = true })));
-            if (Fmo.IsInstalledCopy) m.Items.Add(MI("ถอนการติดตั้ง...", () => { Process.Start(new ProcessStartInfo(Fmo.ExePath, "/uninstall") { UseShellExecute = false }); Close(); }));
-            return m;
+                if (z == null) return;
+                Notify("สำรองค่า FiveM ไว้ที่ Desktop แล้ว", LogLevel.OK, log: false);
+                try { Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + z + "\"") { UseShellExecute = false }); } catch { }
+            });
+        }
+
+        private void RestoreFiveM()
+        {
+            var d = new Microsoft.Win32.OpenFileDialog { Title = "เลือกไฟล์สำรองค่า FiveM", Filter = "FiveM settings (*.zip)|*.zip", InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory) };
+            if (d.ShowDialog(this) != true) return;
+            var items = FiveMSettings.Peek(d.FileName);
+            if (items.Count == 0) { ThaiBox.Show(this, "ไฟล์นี้ไม่ใช่ไฟล์สำรองค่า FiveM ของโปรแกรมนี้", Fmo.Brand, MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+            if (!Confirm("คืนค่าเหล่านี้ทับของเดิม? (ไฟล์เดิมถูก backup ย้อนได้ · ต้องปิด FiveM ก่อน)\n\n" + string.Join("\n", items.Select(x => "• " + x)), "คืนค่า")) return;
+            string f = d.FileName;
+            RunBusy("กำลังคืนค่า FiveM...", () => FiveMSettings.Import(f), () => Notify("คืนค่า FiveM แล้ว", LogLevel.OK, log: false));
         }
 
         private void Bench(string label, int runs, int seconds)
         {
-            if (!Confirm($"วัด FPS {runs} รอบ × {seconds} วินาที (label: {label}) ≈ {runs * (seconds + 3) / 60.0:0.#} นาที\n\nเปิด FiveM เข้าเซิร์ฟ ยืนจุดเดิม/ขับเส้นทางเดิมทุกรอบ แล้วกด Yes และสลับไปที่เกมทันที\nระหว่างวัดจะเก็บ GPU / VRAM / ความร้อน / DPC ไปด้วย")) return;
+            if (!Confirm($"วัด FPS {runs} รอบ × {seconds} วินาที (ชื่อ: {label}) ≈ {runs * (seconds + 3) / 60.0:0.#} นาที\n\nเปิด FiveM เข้าเซิร์ฟ ยืนจุดเดิม/ขับเส้นทางเดิมทุกรอบ แล้วกด เริ่มวัด และสลับไปที่เกมทันที\nระหว่างวัดจะเก็บ GPU / VRAM / ความร้อน / DPC ไปด้วย · หยุดกลางทางได้ที่ปุ่ม หยุด", "เริ่มวัด")) return;
             Perf.Series s = null;
-            RunBusy("กำลังวัด FPS...", () => s = Perf.Benchmark(runs, seconds, label, Confirm, () => _cancel), () =>
+            RunBusy($"กำลังวัด FPS ({label}) — สลับไปที่เกมได้เลย", () => s = Perf.Benchmark(runs, seconds, label, Confirm, () => _cancel), () =>
             {
                 if (s != null) ShowFindings("ผลวัด FPS — " + label, Perf.Findings(s), s.Tweaks.Count > 0 ? $"tweak ที่ใช้อยู่ระหว่างวัด ({s.Tweaks.Count}): {string.Join(", ", s.Tweaks)}" : null);
-            });
+            }, cancellable: true);
         }
 
+        /// <summary>A/B test: หน้าต่างเลือก tweak มีคำแนะนำและปุ่ม เริ่มทดสอบ แล้ว (ไม่ถามซ้ำ)</summary>
         private void AbTest()
         {
             var w = new AbWindow(this);
             if (w.ShowDialog() != true) return;
             string id = w.TweakId; int rounds = w.Rounds, secs = w.Seconds;
-            if (!Confirm($"A/B test '{id}' : {rounds} รอบ × 2 × {secs} วินาที\n\nเปิด FiveM เข้าเซิร์ฟ ยืน/ขับเส้นทางเดิม กด Yes แล้วสลับไปที่เกมทันที\nโปรแกรมจะสลับค่า tweak เองระหว่างรอบ และคืนค่าเดิมเมื่อจบ")) return;
             Perf.AbResult r = null;
-            RunBusy("A/B test: " + id, () => r = Perf.AbTest(id, rounds, secs, Confirm, () => _cancel), () =>
+            RunBusy($"A/B test: {Engine.Get(id)?.Name ?? id} — สลับไปที่เกมได้เลย", () => r = Perf.AbTest(id, rounds, secs, Confirm, () => _cancel), () =>
             {
-                if (r != null) ShowFindings("A/B test — " + id, Perf.AbFindings(r));
+                if (r != null) ShowFindings("A/B test — " + (Engine.Get(id)?.Name ?? id), Perf.AbFindings(r));
                 Dispatcher.BeginInvoke(new Action(CheckStatus), DispatcherPriority.Background);
-            });
+            }, cancellable: true);
         }
 
         private void CleanNuiOld()
@@ -1366,14 +1686,14 @@ namespace FrameX.Ui
             RunBusy("กำลังตรวจ NUI storage...", () => old = FiveMInsight.NuiContexts().Where(x => (DateTime.Now - x.LastUsed).TotalDays > 30).ToList(), () =>
             {
                 if (old == null) return;
-                if (old.Count == 0) { Fmo.Log("ไม่มี NUI storage ของเซิร์ฟที่ไม่ได้เข้าเกิน 30 วัน", LogLevel.OK); return; }
+                if (old.Count == 0) { Notify("ไม่มี NUI storage ของเซิร์ฟที่ไม่ได้เข้าเกิน 30 วัน — ไม่มีอะไรต้องล้าง", LogLevel.OK); return; }
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
                     if (!Confirm($"ลบ NUI storage ของ {old.Count} เซิร์ฟ ({old.Sum(x => x.MB):0} MB)?\n\n" + string.Join("\n", old.Select(x => $"• {x.Name} — {x.MB:0} MB, ใช้ล่าสุด {x.LastUsed:yyyy-MM-dd}")) +
-                                 "\n\nเป็นข้อมูลที่ UI ของเซิร์ฟเก็บในเครื่อง (ตำแหน่ง HUD, ค่าตั้งโทรศัพท์) — ถ้ากลับไปเล่นเซิร์ฟนั้น ค่าเหล่านี้จะเริ่มใหม่")) return;
-                    RunBusy("กำลังล้าง NUI storage...", () => FiveMInsight.CleanNui(30, false));
+                                 "\n\nเป็นข้อมูลที่ UI ของเซิร์ฟเก็บในเครื่อง (ตำแหน่ง HUD, ค่าตั้งโทรศัพท์) — ถ้ากลับไปเล่นเซิร์ฟนั้น ค่าเหล่านี้จะเริ่มใหม่ · ลบถาวร", $"ลบ {old.Sum(x => x.MB):0} MB", dangerous: true, icon: MessageBoxImage.Warning)) return;
+                    RunBusy("กำลังล้าง NUI storage...", () => FiveMInsight.CleanNui(30, false), () => Notify("ล้าง NUI storage เก่าแล้ว", LogLevel.OK, log: false));
                 }), DispatcherPriority.Background);
-            });
+            }, showLog: false);
         }
 
         /// <summary>คัดลอกรายงานสำหรับแอดมินเซิร์ฟลง clipboard</summary>
@@ -1382,11 +1702,12 @@ namespace FrameX.Ui
             string text = null;
             RunBusy("กำลังสร้างรายงานสำหรับแอดมิน...", () => text = FiveMInsight.AdminText(30), () =>
             {
-                if (string.IsNullOrEmpty(text)) { Fmo.Log("ไม่พบประวัติการเข้าเซิร์ฟใน log 30 วันล่าสุด — เข้าเซิร์ฟก่อนแล้วลองใหม่", LogLevel.WARN); return; }
-                try { Clipboard.SetText(text); } catch (Exception e) { Fmo.Log("คัดลอกไม่ได้: " + e.Message, LogLevel.ERR); return; }
-                Fmo.Log("คัดลอกรายงานแล้ว — วางใน Discord ของเซิร์ฟได้เลย (Ctrl+V)", LogLevel.OK);
-                Dispatcher.BeginInvoke(new Action(() => new FindingsWindow(this, "คัดลอกรายงานแล้ว (Ctrl+V เพื่อวาง)", text.Split('\n').Select(l => new Finding("INFO", "", l.TrimEnd('\r'))), "ข้อความนี้อยู่ใน clipboard แล้ว — ไม่มี IP / ชื่อบัญชี / ชื่อเครื่อง").Show()), DispatcherPriority.Background);
-            });
+                if (string.IsNullOrEmpty(text)) { Notify("ไม่พบประวัติการเข้าเซิร์ฟใน log 30 วันล่าสุด — เข้าเซิร์ฟก่อนแล้วลองใหม่", LogLevel.WARN); return; }
+                try { Clipboard.SetText(text); } catch (Exception e) { Notify("คัดลอกไม่ได้: " + e.Message, LogLevel.ERR); return; }
+                Notify("คัดลอกรายงานแล้ว — วางใน Discord ของเซิร์ฟได้เลย (Ctrl+V)", LogLevel.OK);
+                var t = text;
+                Dispatcher.BeginInvoke(new Action(() => new FindingsWindow(this, "คัดลอกรายงานแล้ว (Ctrl+V เพื่อวาง)", t.Split('\n').Select(l => new Finding("INFO", "", l.TrimEnd('\r'))), "ข้อความนี้อยู่ใน clipboard แล้ว — ไม่มี IP / ชื่อบัญชี / ชื่อเครื่อง", null, "ปิด", "คัดลอกอีกครั้ง", () => t).Show()), DispatcherPriority.Background);
+            }, showLog: false);
         }
 
         private HealthWindow _health;
@@ -1416,7 +1737,7 @@ namespace FrameX.Ui
 
         private void HealthAction(string id)
         {
-            if (_busy) { Fmo.Log("กำลังทำงานอยู่ — รอให้เสร็จก่อน", LogLevel.WARN); return; }
+            if (_busy) { Notify("กำลังทำงานอยู่ — รอให้เสร็จก่อน", LogLevel.WARN, log: false); return; }
             Action recheckAfter = () => Dispatcher.BeginInvoke(new Action(() => { if (_health != null && _health.IsLoaded && !_busy) RunHealth(); }), DispatcherPriority.ApplicationIdle);
             try
             {
@@ -1424,17 +1745,18 @@ namespace FrameX.Ui
                 {
                     var row = _rows.FirstOrDefault(r => r.T.Id == id.Substring(6));
                     if (row == null) return;
-                    if (row.T.Risk == "High" && !Confirm($"'{row.T.Name}' ความเสี่ยงสูง — ยืนยันใช้ไหม?")) return;
-                    if (!Confirm($"ใช้ '{row.T.Name}' [{row.T.Id}]?\nค่าเดิมถูก backup และย้อนกลับได้{(row.T.Reboot ? "\n(ต้องรีสตาร์ทเครื่องถึงมีผลเต็มที่)" : "")}")) return;
+                    // ยืนยันครั้งเดียว (รวมคำเตือนความเสี่ยงสูงไว้ในกล่องเดียวกัน)
+                    if (!Confirm($"ใช้ '{row.T.Name}' กับเครื่องนี้?" + (row.T.Risk == "High" ? "\n\nความเสี่ยงสูง — ลดความปลอดภัยของระบบ" : "") +
+                                 $"\n\nค่าเดิมถูก backup — ย้อนได้ด้วยการปิดสวิตช์ของรายการนี้{(row.T.Reboot ? "\n(ต้องรีสตาร์ทเครื่องถึงมีผลเต็มที่)" : "")}", "ใช้เลย", icon: row.T.Risk == "High" ? MessageBoxImage.Warning : MessageBoxImage.Question)) return;
                     var p = row.P.Clone();
-                    RunBusy("กำลังทำงาน: " + row.T.Id, () => Engine.RunSingle(row.T.Id, p, false), () => { Dispatcher.BeginInvoke(new Action(CheckStatus), DispatcherPriority.Background); recheckAfter(); });
+                    RunBusy("กำลังใช้: " + row.T.Name, () => Engine.RunSingle(row.T.Id, p, false), () => { Notify($"ใช้ '{row.T.Name}' แล้ว", LogLevel.OK, log: false); Dispatcher.BeginInvoke(new Action(CheckStatus), DispatcherPriority.Background); recheckAfter(); });
                     return;
                 }
                 if (id.StartsWith("graphics:", StringComparison.Ordinal))
                 {
                     var (ap, tex, why) = Graphics.AutoPick();
-                    if (Confirm($"ตั้งกราฟิก FiveM เป็น Auto?\n\n{why}\n→ profile {ap}, TextureQuality {(tex == 0 ? "Normal" : tex == 1 ? "High" : "Very High")}\n(ต้องปิด FiveM ก่อน, backup ไฟล์เดิมอัตโนมัติ)"))
-                        RunSingleTool("fivem.graphics", new JObj { ["Profile"] = "Auto" }, "กำลังปรับกราฟิก...");
+                    if (Confirm($"ตั้งกราฟิก FiveM เป็น อัตโนมัติ?\n\n{why}\n→ profile {ap}, TextureQuality {(tex == 0 ? "Normal" : tex == 1 ? "High" : "Very High")}\n(ต้องปิด FiveM ก่อน, backup ไฟล์เดิมอัตโนมัติ)", "ตั้งกราฟิก"))
+                        RunSingleTool("fivem.graphics", new JObj { ["Profile"] = "Auto" }, "กำลังปรับกราฟิก...", "ตั้งกราฟิกแล้ว — มีผลเมื่อเปิดเกมครั้งถัดไป");
                     return;
                 }
                 switch (id)
@@ -1443,13 +1765,13 @@ namespace FrameX.Ui
                     case "cleanbuilds": CleanBuilds(); break;
                     case "mods-off": ModsOff(); break;
                     case "cleannui": CleanNuiOld(); break;
-                    case "cleancache": if (Confirm("ล้าง Cache FiveM? (ต้องปิดเกมก่อน — เข้าเซิร์ฟครั้งถัดไปจะโหลดนานขึ้น)")) RunSingleTool("fivem.cache", _rows.First(r => r.T.Id == "fivem.cache").P.Clone(), "กำลังล้าง cache..."); break;
+                    case "cleancache": if (Confirm("ล้าง Cache FiveM?\n\nต้องปิดเกมก่อน — เข้าเซิร์ฟครั้งถัดไปจะโหลดนานขึ้น", "ล้าง cache")) RunSingleTool("fivem.cache", _rows.First(r => r.T.Id == "fivem.cache").P.Clone(), "กำลังล้าง cache...", "ล้าง Cache FiveM แล้ว"); break;
                     case "admin": CopyAdmin(); break;
                     case "monitor": new MonitorWindow(this).Show(); break;
-                    case "crashes": { List<Finding> f = null; RunBusy("กำลังวิเคราะห์ crash...", () => f = Doctor.Crashes(30), () => ShowFindings("Crash ของ FiveM", f)); break; }
+                    case "crashes": { List<Finding> f = null; RunBusy("กำลังวิเคราะห์ crash...", () => f = Doctor.Crashes(30), () => ShowFindings("Crash ของ FiveM", f), showLog: false); break; }
                 }
             }
-            catch (Exception e) { Fmo.Log("ผิดพลาด: " + Engine.Unwrap(e).Message, LogLevel.ERR); }
+            catch (Exception e) { Fmo.Log("ผิดพลาด: " + Engine.Unwrap(e).Message, LogLevel.ERR); Notify("ผิดพลาด: " + Engine.Unwrap(e).Message, LogLevel.ERR, "ดูบันทึก", ShowLog, log: false); }
         }
 
         private void CleanBuilds()
@@ -1458,58 +1780,62 @@ namespace FrameX.Ui
             RunBusy("กำลังตรวจไฟล์ game-storage...", () => (rm, why) = FiveMInsight.StaleStorage(), () =>
             {
                 if (rm == null) return;
-                if (rm.Count == 0) { Fmo.Log("ไม่มีไฟล์ build เก่าที่ลบได้อย่างปลอดภัย — " + why, LogLevel.OK); return; }
+                if (rm.Count == 0) { Notify("ไม่มีไฟล์ build เก่าที่ลบได้อย่างปลอดภัย — " + why, LogLevel.OK); return; }
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
                     double gb = rm.Sum(x => x.Bytes) / 1073741824.0;
                     if (!Confirm($"ลบไฟล์เกมของ build/client เก่า {rm.Count} ไฟล์ ({gb:0.0} GB)?\n({why})\n\n" + string.Join("\n", rm.Select(x => $"• {x.Name} — {x.Bytes / 1048576} MB")) +
-                                 "\n\nไฟล์ที่เกมใช้อยู่จะไม่ถูกลบ — ถ้าภายหลังเข้าเซิร์ฟที่ใช้ build อื่น FiveM จะสร้างไฟล์ใหม่เอง (โหลดนานขึ้นครั้งแรก)")) return;
-                    RunBusy("กำลังลบไฟล์ build เก่า...", () => FiveMInsight.CleanStorage(rm, false));
+                                 "\n\nไฟล์ที่เกมใช้อยู่จะไม่ถูกลบ — ถ้าภายหลังเข้าเซิร์ฟที่ใช้ build อื่น FiveM จะสร้างไฟล์ใหม่เอง (โหลดนานขึ้นครั้งแรก) · ลบถาวร", $"ลบ {gb:0.0} GB", dangerous: true, icon: MessageBoxImage.Warning)) return;
+                    RunBusy("กำลังลบไฟล์ build เก่า...", () => FiveMInsight.CleanStorage(rm, false), () => Notify($"ลบไฟล์ build เก่าแล้ว (~{gb:0.0} GB)", LogLevel.OK, log: false));
                 }), DispatcherPriority.Background);
-            });
+            }, showLog: false);
         }
 
         private void NetTest()
         {
             string last = Doctor.NetHistory().LastOrDefault()?.Str("Target") ?? "";
-            string target = InputWindow.Ask(this, "ทดสอบ ping ไปเซิร์ฟเวอร์", "IP:port ของเซิร์ฟ (เช่น 1.2.3.4:30120) หรือ cfx.re/join/xxxxxx\n(ดู IP ได้จาก F8 console ตอนเข้าเซิร์ฟ)", last);
+            string target = InputWindow.Ask(this, "ทดสอบ ping ไปเซิร์ฟเวอร์", "IP:port ของเซิร์ฟ (เช่น 1.2.3.4:30120) หรือ cfx.re/join/xxxxxx\n(ดู IP ได้จาก F8 console ตอนเข้าเซิร์ฟ)", last,
+                s => s == "" ? "ใส่ IP:port หรือ cfx.re/join/…" : s.Contains(" ") ? "ห้ามมีช่องว่าง" : null, "ถัดไป");
             if (string.IsNullOrWhiteSpace(target)) return;
-            string label = InputWindow.Ask(this, "ทดสอบ ping", "ชื่อการวัด (เช่น before / after-net) — ใช้เทียบกับครั้งก่อน", "test") ?? "test";
+            string label = InputWindow.Ask(this, "ทดสอบ ping", "ชื่อการวัด (เช่น before / after-net) — ใช้เทียบกับครั้งก่อน · ใช้เวลาประมาณ 1 นาที", "test", s => s == "" ? "ใส่ชื่อการวัด" : null, "เริ่มทดสอบ");
+            if (label == null) return;
             List<Finding> f = null;
-            RunBusy("กำลังทดสอบเครือข่าย...", () => f = Doctor.NetTest(target, label, 60, () => _cancel).findings, () => ShowFindings("ทดสอบเครือข่าย", f));
+            RunBusy("กำลังทดสอบเครือข่าย (~1 นาที)...", () => f = Doctor.NetTest(target, label, 60, () => _cancel).findings, () => ShowFindings("ทดสอบเครือข่าย", f), cancellable: true);
         }
 
         // ================================================================ ฟีเจอร์ชุดใหม่: แชร์ / crash zip / DNS / เซิร์ฟ / อัปเดต / compat
         private void CopyShareCode()
         {
             string code = Share.Encode(CurrentConfig());
-            try { Clipboard.SetText(code); } catch (Exception e) { Fmo.Log("คัดลอกไม่ได้: " + e.Message, LogLevel.ERR); return; }
+            try { Clipboard.SetText(code); } catch (Exception e) { Notify("คัดลอกไม่ได้: " + e.Message, LogLevel.ERR); return; }
             int n = _rows.Count(r => r.En);
-            Fmo.Log($"คัดลอกโค้ดแชร์ ({n} รายการ, {code.Length} ตัวอักษร) — วางใน Discord/LINE ให้เพื่อนได้เลย", LogLevel.OK);
-            ThaiBox.Show(this, $"คัดลอกโค้ดแชร์แล้ว ({n} รายการที่เลือกอยู่)\n\nเพื่อนเปิด FrameX > เครื่องมือ > นำเข้าโค้ดแชร์จากเพื่อน แล้ววาง\n(ไม่มี path หรือข้อมูลส่วนตัวของเครื่องคุณในโค้ด)", Fmo.Brand, MessageBoxButton.OK, MessageBoxImage.Information);
+            Fmo.Log($"คัดลอกโค้ดแชร์ ({n} รายการ, {code.Length} ตัวอักษร)", LogLevel.OK);
+            Notify($"คัดลอกโค้ดแชร์แล้ว ({n} รายการที่ติ๊กไว้) — วางใน Discord/LINE ได้เลย · เพื่อนนำเข้าที่ เครื่องมือ > โค้ดแชร์ชุดตั้งค่า (ไม่มี path / ข้อมูลส่วนตัวในโค้ด)", LogLevel.OK, seconds: 10, log: false);
         }
 
         private void ImportShareCode()
         {
             string pre = "";
             try { string c = Clipboard.GetText(); if (c != null && c.Contains("5MO1-")) pre = c.Trim(); } catch { }
-            string code = InputWindow.Ask(this, "นำเข้าโค้ดแชร์", "วางโค้ดที่เพื่อนส่งมา (ขึ้นต้นด้วย 5MO1-)", pre);
+            string code = InputWindow.Ask(this, "นำเข้าโค้ดแชร์", "วางโค้ดที่เพื่อนส่งมา (ขึ้นต้นด้วย 5MO1-)", pre, s => s.StartsWith("5MO1-", StringComparison.Ordinal) ? null : "โค้ดต้องขึ้นต้นด้วย 5MO1- — คัดลอกมาให้ครบทั้งข้อความ", "ถัดไป");
             if (string.IsNullOrWhiteSpace(code)) return;
             var (cfg, summary) = Share.Decode(code);
             int high = summary.Count(s => s.StartsWith("⚠"));
             string list = string.Join("\n", summary.Take(25).Select(s => "• " + s)) + (summary.Count > 25 ? $"\n… และอีก {summary.Count - 25} รายการ" : "");
-            if (!Confirm($"โหลดชุด '{cfg.Str("name")}' ({summary.Count} รายการ){(high > 0 ? $" — มีรายการความเสี่ยงสูง {high} รายการ (⚠)" : "")}?\n\n{list}\n\nจะแค่ติ๊กรายการให้ (ยังไม่แก้เครื่อง) — ตรวจแล้วกด ปรับแต่ง เอง")) return;
+            if (!Confirm($"ติ๊กตามชุด '{cfg.Str("name")}' ({summary.Count} รายการ){(high > 0 ? $" — มีรายการความเสี่ยงสูง {high} รายการ (⚠)" : "")}?\n\n{list}\n\nแค่ติ๊กรายการให้ (ยังไม่แก้เครื่อง) — ตรวจแล้วกด ใช้ชุด เอง", "ติ๊กตามชุดนี้", icon: high > 0 ? MessageBoxImage.Warning : MessageBoxImage.Question)) return;
             LoadConfig(cfg, null); MarkCustom();
-            Fmo.Log($"โหลดโค้ดแชร์ '{cfg.Str("name")}' แล้ว — ตรวจรายการแล้วกด ปรับแต่ง", LogLevel.OK);
+            Notify($"ติ๊กตามโค้ดแชร์ '{cfg.Str("name")}' แล้ว — ตรวจรายการแล้วกด ใช้ชุด", LogLevel.OK);
         }
 
         private void MakeBundle()
         {
-            bool dumps = ThaiBox.Show(this, "ใส่ไฟล์ crash dump (.dmp) ด้วยไหม?\n\n.dmp ช่วยทีม FiveM หาสาเหตุได้แม่นขึ้น แต่มีข้อมูลในหน่วยความจำของเกมตอนล่ม (อาจมีข้อมูลส่วนตัว) — ส่งให้คนที่ไว้ใจเท่านั้น\n\nYes = ใส่ .dmp · No = เฉพาะ log/ผลวิเคราะห์ (ลบชื่อผู้ใช้/IP แล้ว)", Fmo.Brand, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+            bool dumps = ThaiBox.Show(this, "ใส่ไฟล์ crash dump (.dmp) ด้วยไหม?\n\n.dmp ช่วยทีม FiveM หาสาเหตุได้แม่นขึ้น แต่มีข้อมูลในหน่วยความจำของเกมตอนล่ม (อาจมีข้อมูลส่วนตัว) — ส่งให้คนที่ไว้ใจเท่านั้น\n\nถ้าไม่ใส่ จะมีเฉพาะ log และผลวิเคราะห์ (ลบชื่อผู้ใช้ / IP แล้ว)",
+                Fmo.Brand, MessageBoxButton.YesNo, MessageBoxImage.Question, "ใส่ .dmp ด้วย", "เฉพาะ log", dangerous: true) == MessageBoxResult.Yes;
             string f = null;
             RunBusy("กำลังรวมไฟล์ crash...", () => f = Bundle.Create(dumps), () =>
             {
                 if (f == null) return;
+                Notify("สร้าง zip บน Desktop แล้ว — " + Path.GetFileName(f), LogLevel.OK, log: false);
                 try { Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + f + "\"") { UseShellExecute = false }); } catch { }
             });
         }
@@ -1517,18 +1843,18 @@ namespace FrameX.Ui
         private void DnsTest()
         {
             List<DnsBench.Result> rs = null;
-            RunBusy("กำลังวัดความเร็ว DNS...", () => rs = DnsBench.Run(s => Dispatcher.BeginInvoke(new Action(() => _status.Text = "DNS: " + s)), () => _cancel), () =>
+            RunBusy("กำลังวัดความเร็ว DNS...", () => rs = DnsBench.Run(s => Progress("DNS: " + s, null), () => _cancel), () =>
             {
                 if (rs == null) return;
                 ShowFindings("ความเร็ว DNS", DnsBench.Findings(rs), "วัดตรงไปที่ DNS แต่ละเจ้า (ไม่ผ่าน cache ของ Windows) · ● = ที่ใช้อยู่");
-                if (!DnsBench.ShouldSwitch(rs)) return;
+                if (!DnsBench.ShouldSwitch(rs)) { Notify("DNS ที่ใช้อยู่เร็วพอแล้ว — ไม่ต้องเปลี่ยน", LogLevel.OK, log: false); return; }
                 var best = DnsBench.Best(rs);
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
-                    if (Confirm($"ตั้ง DNS เป็น {best.Name} ({string.Join(", ", best.Servers)})?\nค่าเดิมถูก backup — ย้อนได้ที่รายการ net.dns หรือปุ่ม กู้คืน"))
-                        RunSingleTool("net.dns", new JObj { ["Servers"] = best.Servers.Cast<object>().ToList() }, "กำลังตั้ง DNS...");
+                    if (Confirm($"ตั้ง DNS เป็น {best.Name} ({string.Join(", ", best.Servers)})?\n\nค่าเดิมถูก backup — ย้อนได้ด้วยการปิดสวิตช์ของรายการ net.dns หรือปุ่ม กู้คืน", "ตั้งเป็น " + best.Name))
+                        RunSingleTool("net.dns", new JObj { ["Servers"] = best.Servers.Cast<object>().ToList() }, "กำลังตั้ง DNS...", "ตั้ง DNS เป็น " + best.Name + " แล้ว");
                 }), DispatcherPriority.ApplicationIdle);
-            });
+            }, cancellable: true);
         }
 
         private void ShowPower()
@@ -1538,11 +1864,12 @@ namespace FrameX.Ui
             {
                 if (hw == null) return;
                 Dispatcher.BeginInvoke(new Action(() =>
-                    new PowerWindow(this, hw, (msg, work) =>
+                    new PowerWindow(this, hw, (msg, work, done) => RunBusy(msg, work, () =>
                     {
-                        if (_busy) { Fmo.Log("กำลังทำงานอยู่ — รอให้เสร็จก่อน", LogLevel.WARN); return; }
-                        RunBusy(msg, work, () => Dispatcher.BeginInvoke(new Action(CheckStatus), DispatcherPriority.Background));
-                    }).Show()), DispatcherPriority.ApplicationIdle);
+                        done?.Invoke();
+                        RefreshPlanLabel();
+                        Dispatcher.BeginInvoke(new Action(CheckStatus), DispatcherPriority.Background);
+                    })).Show()), DispatcherPriority.ApplicationIdle);
             }, showLog: false);
         }
 
@@ -1563,30 +1890,30 @@ namespace FrameX.Ui
                     if (w.ShowDialog() != true) return;
                     var adv = w.Selected;
                     if (FiveM.Running()) { ThaiBox.Show(this, "ปิด FiveM ก่อน — เกมจะเขียนทับค่าตอนปิด\n(หรือปรับเองในเกมตามรายการนี้ได้เลย ที่ Esc > Settings > Graphics)", Fmo.Brand, MessageBoxButton.OK, MessageBoxImage.Information); return; }
-                    RunSingleTool("fivem.graphics", new JObj { ["Profile"] = "Custom", ["Settings"] = adv.Settings }, "กำลังตั้งกราฟิกตามที่แนะนำ...");
+                    RunSingleTool("fivem.graphics", new JObj { ["Profile"] = "Custom", ["Settings"] = adv.Settings }, "กำลังตั้งกราฟิกตามที่แนะนำ...", "ตั้งกราฟิกตามที่แนะนำแล้ว — มีผลเมื่อเปิดเกมครั้งถัดไป");
                 }), DispatcherPriority.ApplicationIdle);
             }, showLog: false);
         }
 
         private void PlayServer(ServerProfile p)
         {
-            if (_busy) { Fmo.Log("กำลังทำงานอยู่ — รอให้เสร็จก่อน", LogLevel.WARN); return; }
-            RunBusy("กำลังเข้าเซิร์ฟ " + p.Name + "...", () => ServerProfiles.Play(p));
+            if (_busy) { Notify("กำลังทำงานอยู่ — รอให้เสร็จก่อน", LogLevel.WARN, log: false); return; }
+            RunBusy("กำลังเข้าเซิร์ฟ " + p.Name + "...", () => ServerProfiles.Play(p), () => Notify("กำลังเปิด FiveM เข้าเซิร์ฟ " + p.Name, LogLevel.OK, log: false));
         }
 
         private void CheckUpdate(bool quiet)
         {
-            if (Updater.Repo == null) { Fmo.Log("ยังไม่ได้ตั้งแหล่งอัปเดต — เมนู เครื่องมือ > ตั้งแหล่งอัปเดต", LogLevel.WARN); return; }
+            if (Updater.Repo == null) { Notify("ยังไม่ได้ตั้งแหล่งอัปเดต — ตั้งได้ที่การ์ด อัปเดตโปรแกรม > ตั้งแหล่งอัปเดต", LogLevel.WARN); return; }
             Updater.Info info = _update;
             RunBusy("กำลังตรวจอัปเดต...", () => { if (info == null) info = Updater.Check(); }, () =>
             {
                 if (info == null) return;
-                if (!info.Newer) { Fmo.Log($"ใช้เวอร์ชันล่าสุดแล้ว ({Installer.Version})", LogLevel.OK); return; }
+                if (!info.Newer) { Notify($"ใช้เวอร์ชันล่าสุดแล้ว ({Installer.Version})", LogLevel.OK); return; }
                 _update = info;
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
                     if (FiveM.Running()) { ThaiBox.Show(this, $"มีเวอร์ชันใหม่ {info.Version} — ปิด FiveM ก่อนแล้วกดอัปเดตอีกครั้ง\n(ไม่อัปเดตระหว่างเล่น)", Fmo.Brand, MessageBoxButton.OK, MessageBoxImage.Information); return; }
-                    if (!Confirm($"อัปเดตเป็น {info.Version} (ตอนนี้ {Installer.Version}) — ดาวน์โหลด {info.SizeMB} MB จาก github.com/{Updater.Repo}\n\n{info.Notes}\n\nโปรแกรมจะตรวจไฟล์ (SHA256 / ลายเซ็น) ก่อนติดตั้ง แล้วเปิดใหม่เอง")) return;
+                    if (!Confirm($"อัปเดตเป็น {info.Version} (ตอนนี้ {Installer.Version}) — ดาวน์โหลด {info.SizeMB} MB จาก github.com/{Updater.Repo}\n\n{info.Notes}\n\nโปรแกรมจะตรวจไฟล์ (SHA256 / ลายเซ็น) ก่อนติดตั้ง แล้วเปิดใหม่เอง", "ดาวน์โหลดและอัปเดต")) return;
                     string setup = null;
                     RunBusy("กำลังดาวน์โหลดเวอร์ชันใหม่...", () => setup = Updater.Download(info), () =>
                     {
@@ -1595,13 +1922,13 @@ namespace FrameX.Ui
                         Dispatcher.BeginInvoke(new Action(Close), DispatcherPriority.Background);   // ปิดตัวเองให้ตัวติดตั้งเขียนทับได้
                     });
                 }), DispatcherPriority.ApplicationIdle);
-            });
+            }, showLog: false);
         }
 
         private void CompatCheck()
         {
             List<string> lines = null;
-            RunBusy("กำลังตรวจความเข้ากันได้...", () => lines = Diagnostics.CompatCheck(s => Dispatcher.BeginInvoke(new Action(() => _status.Text = "ตรวจ " + s))), () =>
+            RunBusy("กำลังตรวจความเข้ากันได้...", () => lines = Diagnostics.CompatCheck(s => Progress("ตรวจ " + s, null)), () =>
             {
                 if (lines == null) return;
                 ShowFindings("ความเข้ากันได้ของเครื่องนี้", lines.Select(l => new Finding(l.StartsWith("FAIL") ? "BAD" : "INFO", "", l.StartsWith("FAIL ") ? l.Substring(5) : l)).ToList(),
@@ -1615,7 +1942,8 @@ namespace FrameX.Ui
             if (d.ShowDialog(this) != true) return;
             Fmo.FiveMRoot = Path.GetDirectoryName(d.FileName);
             try { Json.WriteFile(SettingsFile, new JObj { ["fivemPath"] = Fmo.FiveMRoot }); } catch { }
-            Fmo.Log("โฟลเดอร์ FiveM: " + Fmo.FiveMRoot, LogLevel.OK);
+            Notify("โฟลเดอร์ FiveM: " + Fmo.FiveMRoot, LogLevel.OK);
+            if (_page == "tools") _toolsPage.ShowPage();
         }
 
         private void LoadSettings()
@@ -1634,7 +1962,12 @@ namespace FrameX.Ui
             {
                 if (f == null) return;
                 var w = new DiagWindow(this, f, notes);
-                if (w.ShowDialog() == true) { LoadConfig(cfg, null); _preset = "Recommended"; _presetDesc.Text = "แนะนำ — ปรับจากชุด สมดุล ตามเครื่องนี้"; UpdateCounts(); Fmo.Log("โหลด tweak ที่แนะนำแล้ว — ตรวจรายการแล้วกด ปรับแต่ง", LogLevel.OK); }
+                if (w.ShowDialog() == true)
+                {
+                    LoadConfig(cfg, null); _preset = "Recommended"; _presetDesc.Text = "แนะนำ — ปรับจากชุด สมดุล ตามเครื่องนี้"; UpdateCounts();
+                    _navAll.IsChecked = true;
+                    Notify($"ติ๊กชุดที่แนะนำแล้ว — ยังไม่แก้เครื่อง · ตรวจรายการแล้วกด ใช้ชุด ({_rows.Count(IsPending)})", LogLevel.OK);
+                }
             }, showLog: false);
         }
     }

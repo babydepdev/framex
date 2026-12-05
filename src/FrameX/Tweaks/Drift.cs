@@ -20,6 +20,20 @@ namespace FrameX.Tweaks
         /// <summary>tweak ที่มีสถานะตรวจได้ (ไม่ใช่งานครั้งเดียว)</summary>
         public static bool Trackable(Tweak t) => t != null && t.Category != "Booster" && (t.Registry != null || t.Test != null);
 
+        /// <summary>งานครั้งเดียว (ล้าง/flush) — ไม่มีสถานะ "เปิดอยู่" ให้แสดงเป็นสวิตช์</summary>
+        public static readonly HashSet<string> OneShot = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "fivem.cache", "net.flushdns", "sys.temp" };
+
+        public static bool IsOneShot(Tweak t) => t != null && (t.Category == "Booster" || OneShot.Contains(t.Id));
+
+        /// <summary>
+        /// จำใน applied.json ว่าใช้แล้ว — ทุก tweak ที่ค้างผลไว้ (ไม่ใช่งานครั้งเดียว)
+        /// ตัวที่ตรวจจากเครื่องไม่ได้ (เช่น power.plan / net.dns / gpu.nvidia) ใช้บันทึกนี้แทนสถานะ "ใช้แล้ว"
+        /// </summary>
+        public static bool Remembered(Tweak t) => t != null && !IsOneShot(t);
+
+        /// <summary>id ของ tweak ที่ FrameX บันทึกว่าใช้แล้ว (และยังไม่ได้ย้อน)</summary>
+        public static HashSet<string> AppliedIds() => new HashSet<string>(Load().Keys, StringComparer.OrdinalIgnoreCase);
+
         private static bool _warned;
 
         public static JObj Load()
@@ -53,7 +67,7 @@ namespace FrameX.Tweaks
                 {
                     var t = Engine.Get(kv.Key);
                     string r = kv.Value as string;
-                    if (!Trackable(t) || (r != "OK" && r != "Partial")) continue;
+                    if (!Remembered(t) || (r != "OK" && r != "Partial")) continue;   // Check() ยังตรวจเฉพาะตัวที่ Trackable
                     o[kv.Key] = new JObj { ["params"] = paramsOf(kv.Key) ?? Engine.MergeParams(t, null), ["time"] = DateTime.Now.ToString("s", Fmo.IC), ["build"] = BuildKey() };
                 }
                 try { Save(o); } catch (Exception e) { Fmo.Log("บันทึก applied.json ไม่ได้: " + e.Message, LogLevel.WARN); }

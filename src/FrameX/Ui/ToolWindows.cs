@@ -13,12 +13,23 @@ namespace FrameX.Ui
     /// <summary>แสดงรายการผล (Finding) ทั่วไป — ใช้กับผลวัด FPS / A/B / crash / เครือข่าย / drift</summary>
     public sealed class FindingsWindow : Window
     {
-        public FindingsWindow(Window owner, string title, IEnumerable<Finding> findings, string header = null, string okText = null, string closeText = null)
+        /// <param name="copyText">ปุ่มคัดลอก (ไม่ปิดหน้าต่าง กดแล้วขึ้น 'คัดลอกแล้ว ✓') — copy คืนข้อความที่จะใส่ clipboard</param>
+        public FindingsWindow(Window owner, string title, IEnumerable<Finding> findings, string header = null, string okText = null, string closeText = null, string copyText = null, Func<string> copy = null)
         {
             Dlg.Setup(this, owner, title, 920, 640);
             var dp = new DockPanel { Margin = new Thickness(18) };
             var btns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
-            var close = new Button { Content = closeText ?? (okText == null ? "ปิด" : "ไม่ใช่ตอนนี้"), Margin = new Thickness(0, 0, 8, 0) };
+            if (copyText != null && copy != null)
+            {
+                var cp = new Button { Content = copyText, Margin = new Thickness(0, 0, 8, 0), Style = okText == null ? (Style)Theme.Dict["AccentButton"] : null };
+                cp.Click += (s, e) =>
+                {
+                    try { Clipboard.SetText(copy()); cp.Content = "คัดลอกแล้ว ✓ — วางได้เลย (Ctrl+V)"; Fmo.Log(title + ": คัดลอกแล้ว", LogLevel.OK); }
+                    catch (Exception ex) { cp.Content = "คัดลอกไม่ได้ — ลองอีกครั้ง"; Fmo.Log("คัดลอกไม่ได้: " + ex.Message, LogLevel.WARN); }
+                };
+                btns.Children.Add(cp);
+            }
+            var close = new Button { Content = closeText ?? (okText == null ? "ปิด" : "ไม่ใช่ตอนนี้"), Margin = new Thickness(0, 0, 8, 0), IsCancel = true };
             close.Click += (s, e) => { if (okText == null) Close(); else DialogResult = false; };
             btns.Children.Add(close);
             if (okText != null)
@@ -34,7 +45,8 @@ namespace FrameX.Ui
                 DockPanel.SetDock(h, Dock.Top); dp.Children.Add(h);
             }
             var sp = new StackPanel();
-            foreach (var f in findings) sp.Children.Add(Row(f));
+            foreach (var f in findings ?? Enumerable.Empty<Finding>()) sp.Children.Add(Row(f));
+            if (sp.Children.Count == 0) sp.Children.Add(Row(new Finding("OK", "", "ไม่พบรายการ — ไม่มีอะไรต้องแก้ตอนนี้")));
             dp.Children.Add(new ScrollViewer { Content = sp, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
             Glass.Chrome(this, dp, Title, resizable: true);
         }
@@ -85,13 +97,24 @@ namespace FrameX.Ui
             DockPanel.SetDock(top, Dock.Top); dp.Children.Add(top);
             var btns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
             var re = new Button { Content = "ตรวจใหม่", Margin = new Thickness(0, 0, 8, 0) };
-            var close = new Button { Content = "ปิด" };
+            var close = new Button { Content = "ปิด", IsCancel = true };
             re.Click += (s, e) => Recheck?.Invoke();
             close.Click += (s, e) => Close();
             btns.Children.Add(re); btns.Children.Add(close);
             DockPanel.SetDock(btns, Dock.Bottom); dp.Children.Add(btns);
             dp.Children.Add(new ScrollViewer { Content = _body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
             Glass.Chrome(this, dp, Title, resizable: true);
+            // ระหว่างหน้าหลักทำงาน (เช่น กดปุ่มแก้ในหน้านี้) ปุ่มทั้งหมดในหน้านี้กดไม่ได้ + บอกว่ากำลังทำอะไร
+            if (owner is MainWindow mw)
+            {
+                Action<bool, string> h = (busy, msg) =>
+                {
+                    _body.IsEnabled = !busy; re.IsEnabled = !busy;
+                    if (busy && msg != null && _head.Text != "กำลังตรวจ...") _sub.Text = msg;
+                };
+                mw.BusyChanged += h;
+                Closed += (s, e) => mw.BusyChanged -= h;
+            }
         }
 
         public void SetBusy(string step) { _head.Text = "กำลังตรวจ..."; _sub.Text = step; }
@@ -145,28 +168,40 @@ namespace FrameX.Ui
         private readonly TextBox _tb;
         public string Value => _tb.Text;
 
-        private InputWindow(Window owner, string title, string prompt, string def)
+        /// <param name="validate">คืนข้อความผิดพลาด (แสดงใต้ช่อง ไม่ปิดหน้าต่าง) หรือ null = ใช้ได้</param>
+        private InputWindow(Window owner, string title, string prompt, string def, Func<string, string> validate, string okText)
         {
             Dlg.Setup(this, owner, title, 560, 240);
             SizeToContent = SizeToContent.Height;
             var sp = new StackPanel { Margin = new Thickness(18) };
-            sp.Children.Add(new TextBlock { Text = prompt, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
-            _tb = new TextBox { Text = def ?? "", Margin = new Thickness(0, 0, 0, 12) };
+            var lbl = new TextBlock { Text = prompt, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
+            sp.Children.Add(lbl);
+            _tb = new TextBox { Text = def ?? "", Margin = new Thickness(0, 0, 0, 4) };
+            System.Windows.Automation.AutomationProperties.SetName(_tb, title);
+            System.Windows.Automation.AutomationProperties.SetLabeledBy(_tb, lbl);
             sp.Children.Add(_tb);
-            var btns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            var err = new TextBlock { Foreground = Theme.High, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, Margin = new Thickness(2, 2, 0, 0) };
+            sp.Children.Add(err);
+            var btns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
             var cancel = new Button { Content = "ยกเลิก", Margin = new Thickness(0, 0, 8, 0), IsCancel = true };
-            var ok = new Button { Content = "ตกลง", Style = (Style)Theme.Dict["AccentButton"], IsDefault = true };
+            var ok = new Button { Content = okText ?? "ตกลง", Style = (Style)Theme.Dict["AccentButton"], IsDefault = true };
             cancel.Click += (s, e) => DialogResult = false;
-            ok.Click += (s, e) => DialogResult = true;
+            ok.Click += (s, e) =>
+            {
+                string problem = validate?.Invoke(_tb.Text.Trim());
+                if (problem != null) { err.Text = problem; err.Visibility = Visibility.Visible; _tb.BorderBrush = Theme.High; _tb.Focus(); _tb.SelectAll(); return; }
+                DialogResult = true;
+            };
+            _tb.TextChanged += (s, e) => { if (err.Visibility == Visibility.Visible) { err.Visibility = Visibility.Collapsed; _tb.ClearValue(Control.BorderBrushProperty); } };
             btns.Children.Add(cancel); btns.Children.Add(ok);
             sp.Children.Add(btns);
             Glass.Chrome(this, sp, Title, resizable: false);
             Loaded += (s, e) => { _tb.Focus(); _tb.SelectAll(); };
         }
 
-        public static string Ask(Window owner, string title, string prompt, string def = "")
+        public static string Ask(Window owner, string title, string prompt, string def = "", Func<string, string> validate = null, string okText = null)
         {
-            var w = new InputWindow(owner, title, prompt, def);
+            var w = new InputWindow(owner, title, prompt, def, validate, okText);
             return w.ShowDialog() == true ? w.Value.Trim() : null;
         }
     }
@@ -189,7 +224,8 @@ namespace FrameX.Ui
                 TextWrapping = TextWrapping.Wrap, Foreground = Theme.Muted, Margin = new Thickness(0, 0, 0, 12),
                 Text = "โปรแกรมจะสลับ เปิด/ปิด tweak ระหว่างที่คุณเล่น (ลำดับ ปิด-เปิด-เปิด-ปิด) วัด FPS ทุกช่วง แล้วบอกว่าช่วยจริงไหมโดยเทียบกับความแกว่งปกติของเกม\n" +
                        "จบแล้วคืนค่าเดิมให้อัตโนมัติ — ระหว่างทดสอบให้ยืน/ขับเส้นทางเดิมและอยู่หน้าจอเกมตลอด\n" +
-                       "รองรับเฉพาะ tweak ที่มีผลทันทีโดยไม่ต้องรีสตาร์ทหรือเปิดเกมใหม่"
+                       "รองรับเฉพาะ tweak ที่มีผลทันทีโดยไม่ต้องรีสตาร์ทหรือเปิดเกมใหม่\n\n" +
+                       "ก่อนกด เริ่มทดสอบ: เปิด FiveM เข้าเซิร์ฟ ไปยืนจุดที่จะวัด — กดแล้วสลับไปหน้าจอเกมทันที (หยุดกลางทางได้ที่ปุ่ม หยุด ในหน้าหลัก)"
             });
             sp.Children.Add(new TextBlock { Text = "Tweak", Margin = new Thickness(0, 0, 0, 4) });
             _tw = new ComboBox { Margin = new Thickness(0, 0, 0, 10) };
@@ -216,6 +252,9 @@ namespace FrameX.Ui
             _rounds.SelectionChanged += (s, e) => Est(); _secs.SelectionChanged += (s, e) => Est(); Est();
             row.Children.Add(est);
             sp.Children.Add(row);
+            System.Windows.Automation.AutomationProperties.SetName(_tw, "Tweak ที่จะทดสอบ");
+            System.Windows.Automation.AutomationProperties.SetName(_rounds, "จำนวนรอบ");
+            System.Windows.Automation.AutomationProperties.SetName(_secs, "วินาทีต่อช่วง");
             var btns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
             var cancel = new Button { Content = "ยกเลิก", Margin = new Thickness(0, 0, 8, 0), IsCancel = true };
             var ok = new Button { Content = "เริ่มทดสอบ", Style = (Style)Theme.Dict["AccentButton"], IsDefault = true };
@@ -248,7 +287,7 @@ namespace FrameX.Ui
             DockPanel.SetDock(_hint, Dock.Top); dp.Children.Add(_hint);
             var btns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
             var sum = new Button { Content = "สรุปผลที่เก็บมา", Margin = new Thickness(0, 0, 8, 0) };
-            var close = new Button { Content = "ปิด" };
+            var close = new Button { Content = "ปิด", IsCancel = true };
             btns.Children.Add(sum); btns.Children.Add(close);
             DockPanel.SetDock(btns, Dock.Bottom); dp.Children.Add(btns);
 

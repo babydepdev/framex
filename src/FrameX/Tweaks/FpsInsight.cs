@@ -49,7 +49,7 @@ namespace FrameX.Tweaks
         private static readonly (Regex rx, string name, string fix)[] Known =
         {
             (new Regex(@"^(MsMpEng|MpDefenderCoreService|NisSrv)$", RegexOptions.IgnoreCase), "Windows Defender (สแกนไวรัส)", "เพิ่มโฟลเดอร์ FiveM เป็นข้อยกเว้น (fivem.defender) และย้ายเวลาสแกนไปตอนไม่เล่น (sys.defenderscan)"),
-            (new Regex(@"^(TiWorker|TrustedInstaller|wuauclt|MoUsoCoreWorker|usocoreworker|UsoClient|WaaSMedicAgent|SIHClient)$", RegexOptions.IgnoreCase), "Windows Update", "เปิด 'พัก Windows Update ระหว่างเล่น' (เมนู เครื่องมือ > ระหว่างเล่น)"),
+            (new Regex(@"^(TiWorker|TrustedInstaller|wuauclt|MoUsoCoreWorker|usocoreworker|UsoClient|WaaSMedicAgent|SIHClient)$", RegexOptions.IgnoreCase), "Windows Update", "เปิด 'พัก Windows Update ระหว่างเล่น' (หน้า เครื่องมือ > ระหว่างเล่น)"),
             (new Regex(@"^(SearchIndexer|SearchProtocolHost|SearchFilterHost)$", RegexOptions.IgnoreCase), "Windows Search (ทำดัชนีไฟล์)", "ตั้ง Windows Search เป็น Manual (sys.search)"),
             (new Regex(@"^(CompatTelRunner|DeviceCensus|DiagTrack)$", RegexOptions.IgnoreCase), "Telemetry ของ Windows", "ปิด telemetry (sys.telemetry)"),
             (new Regex(@"^(chrome|msedge|firefox|opera|brave|vivaldi)$", RegexOptions.IgnoreCase), "เบราว์เซอร์", "ปิดแท็บวิดีโอ/สตรีมระหว่างเล่น หรือปิด Hardware acceleration ในเบราว์เซอร์"),
@@ -63,7 +63,8 @@ namespace FrameX.Tweaks
             (new Regex(@"^(System|Registry|Interrupts)$", RegexOptions.IgnoreCase), "ระบบ/driver ของ Windows", "มักเป็น driver หรือการเขียนดิสก์ของ Windows — อัปเดต driver chipset/ดิสก์ และดูว่าดิสก์ใกล้เต็มไหม"),
         };
 
-        private static (string label, string fix) Describe(string proc)
+        /// <summary>ชื่อที่คนอ่านเข้าใจ เช่น "Windows Defender (สแกนไวรัส) (MsMpEng)" + วิธีแก้</summary>
+        public static (string label, string fix) Describe(string proc)
         {
             foreach (var k in Known) if (k.rx.IsMatch(proc)) return ($"{k.name} ({proc})", k.fix);
             return (proc, "ปิดโปรแกรมนี้ระหว่างเล่น หรือใส่ชื่อในรายการปิดอัตโนมัติ (booster.killbg / auto.watch)");
@@ -87,6 +88,7 @@ namespace FrameX.Tweaks
             if (s.VramTotalMB > 0 && s.VramUsedMB / s.VramTotalMB >= 0.97) yield return ("sys:vram", "VRAM เต็ม", "ลด TextureQuality หรือใช้กราฟิก 'อัตโนมัติ (ตาม VRAM)'");
             if ((s.ThrottleMask > 0 && (s.ThrottleMask & Sampler.NvThermalMask) != 0) || s.GpuHotspotC >= 105) yield return ("sys:thermal", "การ์ดจอร้อนจนลดความเร็ว", "ทำความสะอาดฝุ่น, เพิ่มรอบพัดลม");
             if (s.CpuPerf > 0 && s.CpuPerf < 70) yield return ("sys:cpuslow", "CPU ถูกลดความเร็ว", "ตรวจความร้อน CPU / power plan / โน้ตบุ๊กเสียบสายชาร์จ");
+            if ((s.RamAvailMB >= 0 && s.RamAvailMB < 500) || s.CommitPct >= 95) yield return ("sys:ram", "RAM ของเครื่องใกล้เต็ม", "ปิดโปรแกรมที่ไม่ใช้ระหว่างเล่น, เปิด booster.memory, ให้ Windows จัดการ pagefile (sys.pagefile) หรือเพิ่ม RAM");
             if (s.NuiCpu >= 10) yield return ("sys:nui", "NUI ของเซิร์ฟ (HUD/โทรศัพท์) กิน CPU", "ปิด HUD/โทรศัพท์ที่ไม่ใช้ — เป็นที่สคริปต์ของเซิร์ฟ");
         }
 
@@ -181,7 +183,7 @@ namespace FrameX.Tweaks
     {
         public sealed class Point
         {
-            public DateTime Time; public double Avg, Low1, Minutes, HitchPerMin = -1;
+            public DateTime Time; public double Avg, Low1, Minutes, HitchPerMin = -1, CpuBound = -1, GpuBound = -1;
             public string Server, Label, Driver, TweakSig; public List<string> Tweaks = new List<string>();
         }
 
@@ -198,6 +200,7 @@ namespace FrameX.Tweaks
                 {
                     Time = t, Avg = Stutter.D(f, "Avg"), Low1 = Stutter.D(f, "Low1"), Minutes = Stutter.D(p, "Minutes"),
                     HitchPerMin = st != null ? Stutter.D(st, "PerMin") : -1,
+                    CpuBound = f["CpuBound"] == null ? -1 : Stutter.D(f, "CpuBound"), GpuBound = f["GpuBound"] == null ? -1 : Stutter.D(f, "GpuBound"),
                     Server = p.Str("Server") ?? "", Label = p.Str("Label") ?? "", Driver = p.Str("Driver") ?? "",
                     Tweaks = tw, TweakSig = p["Tweaks"] is List<object> ? string.Join(",", tw) : null
                 });
@@ -212,7 +215,7 @@ namespace FrameX.Tweaks
             bool watch = false; try { watch = Tasks.Exists(Fmo.TaskFolder, Catalog.TaskAutoBoost); } catch { }
             if (!Fmo.IsInstalledCopy) need.Add("ติดตั้งโปรแกรม");
             if (!watch) need.Add("เปิด Auto mode (auto.watch หมวด อัตโนมัติ)");
-            if (!FrameMeter.Available) need.Add("ดาวน์โหลด PresentMon (เมนู เครื่องมือ > ระหว่างเล่น)");
+            if (!FrameMeter.Available) need.Add("ดาวน์โหลด PresentMon (หน้า เครื่องมือ > ระหว่างเล่น)");
             return need.Count == 0 ? "เล่น FiveM เกิน 3 นาที แล้วปิดเกม — สรุปจะถูกเก็บให้เอง" : "ต้อง: " + string.Join(" + ", need) + " แล้วเล่นเกิน 3 นาที";
         }
 
@@ -227,6 +230,26 @@ namespace FrameX.Tweaks
             bool same = b2.Count > 0;
             if (same) after = after.Where(x => b2.Any(b => b.Server == x.Server)).ToList(); else b2 = before;
             return (b2.Count == 0 ? 0 : b2.Average(x => x.Avg), after.Count == 0 ? 0 : after.Average(x => x.Avg), b2.Count, after.Count, same);
+        }
+
+        /// <summary>ติด CPU: ลดกราฟิกการ์ดจอไม่ช่วย / ติดการ์ดจอ: ลด MSAA เงา ฯลฯ — จากสัดส่วนเฟรม (GPUBusy ของ PresentMon 2)</summary>
+        public static List<Finding> BoundFindings(List<Point> pts)
+        {
+            var f = new List<Finding>();
+            var withB = pts.Where(x => x.CpuBound >= 0 && x.GpuBound >= 0).ToList();
+            if (withB.Count == 0) return f;
+            var recent = withB.Skip(Math.Max(0, withB.Count - 5)).ToList();
+            double cpu = recent.Average(x => x.CpuBound), gpu = recent.Average(x => x.GpuBound);
+            const string CpuFix = "ลด Distance Scaling / Extended Distance Scaling / Population Density ในเกม (หรือใช้กราฟิก Competitive), ปิดโปรแกรมเบื้องหลัง (เร่งเกม), ดูว่าสคริปต์ไหนของเซิร์ฟกิน FPS (profiler) — ลด MSAA/เงา/ความละเอียดแทบไม่ช่วย";
+            const string GpuFix = "ลด MSAA, Grass, Shadow, Reflection, Post FX หรือความละเอียด (หรือใช้กราฟิก Competitive/FPS) — ค่าที่กิน CPU อย่าง Distance Scaling ลดไปก็ไม่ช่วยมาก";
+            if (cpu >= 60) f.Add(new Finding("WARN", "คอขวด", $"{recent.Count} ครั้งที่เล่นล่าสุด: ติดที่ CPU {cpu:0}% ของเฟรม (ติดการ์ดจอ {gpu:0}%) — การ์ดจอรอ CPU อยู่", CpuFix));
+            else if (gpu >= 60) f.Add(new Finding("INFO", "คอขวด", $"{recent.Count} ครั้งที่เล่นล่าสุด: ติดที่การ์ดจอ {gpu:0}% ของเฟรม (ติด CPU {cpu:0}%) — การ์ดจอทำงานเต็มที่", GpuFix));
+            else f.Add(new Finding("INFO", "คอขวด", $"{recent.Count} ครั้งที่เล่นล่าสุด: ติด CPU {cpu:0}% · ติดการ์ดจอ {gpu:0}% ของเฟรม — สลับกันไปตามจุดในแมพ", "ลดทั้งค่าที่กิน CPU (Distance Scaling) และการ์ดจอ (MSAA/เงา) อย่างละนิด"));
+            var bySrv = withB.GroupBy(Srv).Where(g => g.Count() >= 1).Select(g => (name: g.Key, n: g.Count(), cpu: g.Average(x => x.CpuBound), gpu: g.Average(x => x.GpuBound))).ToList();
+            if (bySrv.Count >= 2 && bySrv.Any(x => x.cpu >= 60) && bySrv.Any(x => x.gpu >= 60))
+                foreach (var s in bySrv.Where(x => x.cpu >= 60 || x.gpu >= 60))
+                    f.Add(new Finding("INFO", "คอขวด", $"{s.name}: ติด{(s.cpu >= 60 ? $" CPU {s.cpu:0}%" : $"การ์ดจอ {s.gpu:0}%")} ของเฟรม ({s.n} ครั้ง) — ตั้งกราฟิกแยกให้เซิร์ฟนี้ได้ (เซิร์ฟของฉัน)", s.cpu >= 60 ? CpuFix : GpuFix));
+            return f;
         }
 
         private static string ShortDriver(string d) => string.Join(" + ", (d ?? "").Split('|').Select(x => { int i = x.IndexOf('='); return i < 0 ? x : x.Substring(i + 1); }).Where(x => x != ""));
@@ -253,6 +276,8 @@ namespace FrameX.Tweaks
                     f.Add(new Finding(d < 0 ? "WARN" : "OK", "แนวโน้ม", $"FPS 3 ครั้งล่าสุด {(d < 0 ? "ลดลง" : "เพิ่มขึ้น")} {Math.Abs(d):0}% ({c.before:0} → {c.after:0}){(c.sameServer ? " — เทียบเซิร์ฟเดียวกัน" : " — คนละเซิร์ฟกัน ตัวเลขอาจไม่ตรงนัก")}",
                         d < 0 ? "ดูรายการ driver / tweak ที่เปลี่ยนด้านล่าง, ล้าง cache FiveM, ตรวจความร้อน (สุขภาพเครื่อง)" : ""));
             }
+            // ---- คอขวด: ติด CPU หรือการ์ดจอ (บอกว่าควรลดค่ากราฟิกตัวไหน)
+            f.AddRange(BoundFindings(pts));
             // ---- แยกเซิร์ฟ
             var bySrv = pts.GroupBy(Srv).Select(g => (name: g.Key, n: g.Count(), avg: g.Average(x => x.Avg), low: g.Average(x => x.Low1))).OrderByDescending(x => x.n).Take(6).ToList();
             if (bySrv.Count >= 2)

@@ -578,9 +578,9 @@ namespace FrameX.Tweaks
             {
                 var (rm, _) = StaleStorage();
                 double gb = rm.Sum(x => x.Bytes) / 1073741824.0;
-                if (gb >= 1) f.Add(new Finding("INFO", "ดิสก์", $"ไฟล์เกมของ build/client เก่าใน game-storage ประมาณ {gb:0.0} GB ที่ไม่ได้ใช้", "เมนู เครื่องมือ > ล้างไฟล์ build เก่าของ FiveM"));
+                if (gb >= 1) f.Add(new Finding("INFO", "ดิสก์", $"ไฟล์เกมของ build/client เก่าใน game-storage ประมาณ {gb:0.0} GB ที่ไม่ได้ใช้", "หน้า เครื่องมือ > ล้างไฟล์ build เก่าของ FiveM"));
                 double nui = NuiContexts().Where(x => (DateTime.Now - x.LastUsed).TotalDays > 30).Sum(x => x.MB);
-                if (nui >= 200) f.Add(new Finding("INFO", "ดิสก์", $"NUI storage ของเซิร์ฟที่ไม่ได้เข้าเกิน 30 วัน {nui:0} MB", "เมนู เครื่องมือ > ล้าง NUI storage ของเซิร์ฟเก่า"));
+                if (nui >= 200) f.Add(new Finding("INFO", "ดิสก์", $"NUI storage ของเซิร์ฟที่ไม่ได้เข้าเกิน 30 วัน {nui:0} MB", "หน้า เครื่องมือ > ล้าง NUI storage เก่า"));
             }
             catch { }
             try
@@ -593,7 +593,7 @@ namespace FrameX.Tweaks
                     int vramFull = recent.Count(p => (p["Flags"] as List<object> ?? new List<object>()).Any(x => Convert.ToString(x, Fmo.IC) == "VramFull"));
                     string big = string.Join(", ", mods.Files.Take(3).Select(x => $"{x.name} {x.bytes / 1048576.0:0} MB"));
                     f.Add(new Finding(vramFull >= 2 ? "WARN" : "INFO", "mods", $"มี mods ฝั่ง client {mods.Active} รายการ ({mods.ActiveBytes / 1073741824.0:0.0} GB) ใน FiveM.app\\mods — {big}" + (vramFull >= 2 ? $" · VRAM เต็ม {vramFull}/{recent.Count} ครั้งที่เล่นล่าสุด" : ""),
-                        "ใช้ได้เฉพาะเซิร์ฟที่อนุญาต — texture/graphics mod เพิ่ม VRAM และเวลาโหลด ถ้า FPS ต่ำ/texture หาย ลองปิด (เมนู เครื่องมือ > ปิด mods — ย้ายออก ไม่ลบ)") { ActionId = "mods-off", ActionLabel = "ปิด mods" });
+                        "ใช้ได้เฉพาะเซิร์ฟที่อนุญาต — texture/graphics mod เพิ่ม VRAM และเวลาโหลด ถ้า FPS ต่ำ/texture หาย ลองปิด (หน้า เครื่องมือ > Mods ฝั่ง client — ย้ายออก ไม่ลบ)") { ActionId = "mods-off", ActionLabel = "ปิด mods" });
                 }
             }
             catch { }

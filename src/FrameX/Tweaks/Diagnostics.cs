@@ -259,6 +259,9 @@ namespace FrameX.Tweaks
 
             f.Add(new Finding("OK", "CPU", $"{hw.CpuName} ({hw.Cores}C/{hw.Logical}T) {hw.CpuGen}".Trim()));
             if (hw.IsDualCcdX3D) f.Add(new Finding("WARN", "CPU", "CPU เป็น X3D แบบ 2 CCD — เกมควรวิ่งบน CCD ที่มี 3D V-Cache", "เปิด booster.live / auto.watch (Affinity=auto) และติดตั้ง AMD chipset driver + Game Mode"));
+            if (!w.IsWin11 && Booster.IsHybrid())
+                f.Add(new Finding("WARN", "CPU", "CPU แบบ P-core + E-core บน Windows 10 — Windows 10 ไม่มี Thread Director เกมอาจไปวิ่งบน E-core (ช้ากว่า) เป็นช่วง ๆ",
+                    "เปิด booster.live / auto.watch (Affinity=auto = ใช้เฉพาะ P-core) แล้วยืนยันผลด้วย A/B test"));
             if (hw.CpuOld) f.Add(new Finding("INFO", "CPU", "CPU รุ่นเก่า — mitigations Spectre/Meltdown มีผลต่อ FPS มากกว่าปกติ", "พิจารณา cpu.mitigations (ความเสี่ยงสูง)"));
 
             if (hw.RamGB > 0)
@@ -320,7 +323,7 @@ namespace FrameX.Tweaks
             try
             {
                 int st = Startup.Items().Count(x => x.Enabled);
-                if (st > 8) f.Add(new Finding("WARN", "ระบบ", $"มีโปรแกรมเปิดพร้อม Windows {st} ตัว", "เมนู เครื่องมือ > Startup apps"));
+                if (st > 8) f.Add(new Finding("WARN", "ระบบ", $"มีโปรแกรมเปิดพร้อม Windows {st} ตัว", "หน้า เครื่องมือ > โปรแกรมเปิดพร้อม Windows"));
             }
             catch { }
 
@@ -424,7 +427,9 @@ namespace FrameX.Tweaks
                 T("booster.live", true, "X3D 2 CCD — ผูก FiveM กับ CCD ที่มี V-Cache");
                 if (Fmo.IsInstalledCopy || File.Exists(AutoMode.InstalledExe)) T("auto.watch", true, "X3D 2 CCD — ตั้ง affinity อัตโนมัติทุกครั้งที่เปิดเกม");
             }
-            if (hw.HasNvidia) notes.Add("  gpu.nvidia : มีการ์ด NVIDIA — ใช้เมนู เครื่องมือ > ดาวน์โหลด NVIDIA Profile Inspector แล้วติ๊กเอง");
+            if (!Fmo.Win.IsWin11 && Booster.IsHybrid() && (Fmo.IsInstalledCopy || File.Exists(AutoMode.InstalledExe)))
+                T("auto.watch", true, "CPU P-core + E-core บน Windows 10 — ให้เกมใช้เฉพาะ P-core ทุกครั้งที่เปิดเกม (Affinity=auto)");
+            if (hw.HasNvidia) notes.Add("  gpu.nvidia : มีการ์ด NVIDIA — ดาวน์โหลดที่หน้า เครื่องมือ > NVIDIA Profile Inspector แล้วติ๊กเอง");
             if (hw.HasAmdGpu) T("gpu.amd", true, "มีการ์ด AMD Radeon แยก — ปิด ULPS/FRTC (ค่า community)");
             if (hw.PagefileOff || (!hw.PagefileAuto && hw.PagefileMB > 0 && hw.PagefileMB < 8192)) T("sys.pagefile", true, "pagefile ถูกปิด/เล็กเกินไป — กัน FiveM crash เมื่อ RAM เต็ม");
             try { if (Display.Screens().Any(x => x.MaxHz > x.Hz + 5)) T("sys.refresh", true, "จอตั้งไว้ต่ำกว่า refresh rate ที่รองรับ"); } catch { }
@@ -580,6 +585,42 @@ namespace FrameX.Tweaks
                 if (map == null || Math.Abs(map.TotalMs - 3.0) > 0.01) fails.Add($"Profiler cpuprofile: mapres {map?.TotalMs:0.00} ms (ต้อง 3.0)");
             }
             catch (Exception e) { fails.Add("Profiler: " + e.Message); }
+
+            // คอขวด: GPUBusy/frame ≥ 0.9 = ติดการ์ดจอ, ≤ 0.7 = ติด CPU (PresentMon 2 มีคอลัมน์ GPUBusy)
+            using (var fm = new FrameMeter("selftest"))
+            {
+                fm.Feed("Application,FrameTime,CPUBusy,GPUBusy");
+                for (int i = 0; i < 300; i++) fm.Feed(i < 200 ? "x,10.0,9.5,5.0" : "x,10.0,4.0,9.8");   // 200 ติด CPU, 100 ติดการ์ดจอ
+                var r = fm.Summary();
+                if (Math.Abs(r.CpuBoundPct - 66.7) > 0.5 || Math.Abs(r.GpuBoundPct - 33.3) > 0.5) fails.Add($"FrameMeter bound: CPU {r.CpuBoundPct:0.0}% GPU {r.GpuBoundPct:0.0}%");
+            }
+
+            // P-core: class สูงสุด = P-core, CPU ที่ทุก core class เดียวกัน = ไม่ใช่ hybrid
+            {
+                var hybrid = new List<(int, int)> { (0, 1), (1, 1), (2, 1), (3, 1), (4, 0), (5, 0) };
+                if (Booster.PCoreMask(hybrid) != 0xF) fails.Add($"PCoreMask hybrid: 0x{Booster.PCoreMask(hybrid) ?? 0:X}");
+                if (Booster.PCoreMask(new List<(int, int)> { (0, 0), (1, 0) }) != null) fails.Add("PCoreMask: CPU ธรรมดาต้องได้ null");
+            }
+
+            // FPS เป้าหมาย: ต่ำกว่าเป้า -> ลด 1 ขั้น / รอบถัดไปดีขึ้น -> เก็บ / ไม่ดีขึ้น -> คืนค่าเดิม / ติด CPU ที่กราฟิกต่ำแล้ว -> หยุด
+            try
+            {
+                var st = new AutoTune.State();
+                var (m1, g1) = AutoTune.Decide(st, "S", "Balanced", "Balanced", 45, 30, 60, true);
+                if (g1 != "Competitive" || st.PendTo != "Competitive" || m1 == null) fails.Add($"AutoTune step: {g1}");
+                var (_, g2) = AutoTune.Decide(st, "S", "Competitive", "Competitive", 52, 30, 60, false);   // ไม่ได้เข้าผ่าน FrameX -> ยังไม่ตัดสิน
+                if (g2 != null || st.PendTo == null) fails.Add("AutoTune: ต้องรอเล่นผ่าน FrameX");
+                var (_, g3) = AutoTune.Decide(st, "S", "Competitive", "Competitive", 52, 30, 60, true);   // +15% แต่ยังไม่ถึงเป้า -> เก็บแล้วลดต่อ
+                if (g3 != "FPS" || st.PendFrom != "Competitive") fails.Add($"AutoTune keep+step: {g3} from {st.PendFrom}");
+                var (_, g4) = AutoTune.Decide(st, "S", "FPS", "FPS", 53, 30, 60, true);                   // +2% -> คืนค่า Competitive แล้วหยุด
+                if (g4 != "Competitive" || !st.Done) fails.Add($"AutoTune revert: {g4} done={st.Done}");
+                var st2 = new AutoTune.State();
+                var (_, g5) = AutoTune.Decide(st2, "S", "Competitive", "Competitive", 40, 85, 60, true);
+                if (g5 != null || !st2.Done) fails.Add("AutoTune: ติด CPU ที่ Competitive ต้องหยุด ไม่ลดต่อ");
+                var (m6, g6) = AutoTune.Decide(new AutoTune.State(), "S", "Balanced", "Balanced", 70, 30, 60, true);
+                if (g6 != null || m6 != null) fails.Add("AutoTune: ถึงเป้าแล้วต้องไม่เปลี่ยน");
+            }
+            catch (Exception e) { fails.Add("AutoTune: " + e.Message); }
             return fails;
         }
 

@@ -12,7 +12,8 @@ namespace FrameX.Ui
 
         /// <param name="yesText">ข้อความปุ่มยืนยัน (ควรเป็นคำกริยา เช่น "ปรับแต่ง") — ค่าเริ่ม "ใช่"</param>
         /// <param name="noText">ข้อความปุ่มยกเลิก — ค่าเริ่ม "ไม่"</param>
-        public static MessageBoxResult Show(Window owner, string text, string title, MessageBoxButton buttons, MessageBoxImage icon, string yesText = null, string noText = null)
+        /// <param name="dangerous">ลบถาวร/ทำย้อนไม่ได้ -> ปุ่ม Enter = ยกเลิก (กันกด Enter ผ่าน ๆ แล้วลบ)</param>
+        public static MessageBoxResult Show(Window owner, string text, string title, MessageBoxButton buttons, MessageBoxImage icon, string yesText = null, string noText = null, bool dangerous = false)
         {
             var result = buttons == MessageBoxButton.YesNo ? MessageBoxResult.No : MessageBoxResult.OK;
             var w = new Window
@@ -38,8 +39,9 @@ namespace FrameX.Ui
             DockPanel.SetDock(btns, Dock.Bottom);
             if (buttons == MessageBoxButton.YesNo)
             {
-                var no = new Button { Content = noText ?? "ไม่", MinWidth = 90, Margin = new Thickness(0, 0, 8, 0), IsCancel = true };
-                var yes = new Button { Content = yesText ?? "ใช่", MinWidth = 90, IsDefault = true, Style = (Style)Theme.Dict["AccentButton"] };
+                var no = new Button { Content = noText ?? "ไม่", MinWidth = 90, Margin = new Thickness(0, 0, 8, 0), IsCancel = true, IsDefault = dangerous };
+                var yes = new Button { Content = yesText ?? "ใช่", MinWidth = 90, IsDefault = !dangerous, Style = (Style)Theme.Dict["AccentButton"] };
+                w.Loaded += (s, e) => (dangerous ? no : yes).Focus();
                 no.Click += (s, e) => { result = MessageBoxResult.No; w.Close(); };
                 yes.Click += (s, e) => { result = MessageBoxResult.Yes; w.Close(); };
                 btns.Children.Add(no); btns.Children.Add(yes);
@@ -59,10 +61,26 @@ namespace FrameX.Ui
             };
             DockPanel.SetDock(badge, Dock.Left);
             root.Children.Add(badge);
-            root.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, LineHeight = 22, VerticalAlignment = VerticalAlignment.Center });
+            // ข้อความเลือก/คัดลอกได้ (เช่น คำสั่งที่ต้องพิมพ์ในเกม) — TextBox อ่านอย่างเดียว ไม่มีกรอบ
+            var body = new TextBox
+            {
+                Text = text, TextWrapping = TextWrapping.Wrap, IsReadOnly = true, BorderThickness = new Thickness(0), Background = Brushes.Transparent,
+                Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center, IsTabStop = false, Cursor = System.Windows.Input.Cursors.Arrow,
+                Template = PlainText()
+            };
+            System.Windows.Automation.AutomationProperties.SetName(body, text);
+            root.Children.Add(body);
             Glass.Chrome(w, root, title, resizable: false);
             try { w.ShowDialog(); } catch { }
             return result;
+        }
+
+        /// <summary>TextBox แบบตัวหนังสือล้วน (ไม่มีกรอบ/พื้น) — ใช้แสดงข้อความที่ให้เลือกคัดลอกได้</summary>
+        public static ControlTemplate PlainText()
+        {
+            var t = new ControlTemplate(typeof(TextBox));
+            t.VisualTree = new FrameworkElementFactory(typeof(ScrollViewer)) { Name = "PART_ContentHost" };
+            return t;
         }
     }
 }

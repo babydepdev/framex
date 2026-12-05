@@ -101,7 +101,51 @@ namespace FrameX.Tweaks
         // ---------------------------------------------------------------- affinity / priority
         public static bool IsDualCcdX3D(string cpu) => Regex.IsMatch(cpu ?? "", @"\b(79[05]0X3D|99[05]0X3D)\b", RegexOptions.IgnoreCase);
 
-        /// <summary>'off' | 'auto' | 'ccd0' | 'ccd1' | 'nosmt' | 0xHEX — mask แบบ int64 (รองรับ 64 CPU)</summary>
+        [DllImport("kernel32.dll", SetLastError = true)] private static extern bool GetSystemCpuSetInformation(IntPtr info, uint len, out uint returned, IntPtr process, uint flags);
+
+        /// <summary>(logical CPU, EfficiencyClass) ของ group 0 — CPU ทั่วไปได้ class เดียวกันหมด, Intel hybrid: P-core มี class สูงกว่า E-core</summary>
+        public static List<(int lp, int cls)> CpuSets()
+        {
+            var l = new List<(int, int)>();
+            try
+            {
+                GetSystemCpuSetInformation(IntPtr.Zero, 0, out uint need, IntPtr.Zero, 0);
+                if (need == 0 || need > 1 << 20) return l;
+                IntPtr buf = Marshal.AllocHGlobal((int)need);
+                try
+                {
+                    if (!GetSystemCpuSetInformation(buf, need, out uint got, IntPtr.Zero, 0)) return l;
+                    // SYSTEM_CPU_SET_INFORMATION: Size(4) Type(4) | Id(4) Group(2) LogicalProcessorIndex(1) CoreIndex(1) LLC(1) Numa(1) EfficiencyClass(1) ...
+                    for (int off = 0; off + 20 <= got;)
+                    {
+                        int size = Marshal.ReadInt32(buf, off);
+                        if (size < 20) break;
+                        if (Marshal.ReadInt32(buf, off + 4) == 0 && Marshal.ReadInt16(buf, off + 12) == 0)
+                            l.Add((Marshal.ReadByte(buf, off + 14), Marshal.ReadByte(buf, off + 18)));
+                        off += size;
+                    }
+                }
+                finally { Marshal.FreeHGlobal(buf); }
+            }
+            catch { }
+            return l;
+        }
+
+        /// <summary>mask ของ P-core (class สูงสุด) — null = ไม่ใช่ CPU hybrid</summary>
+        internal static long? PCoreMask(IEnumerable<(int lp, int cls)> sets)
+        {
+            var s = sets.Where(x => x.lp < 64).ToList();
+            if (s.Select(x => x.cls).Distinct().Count() < 2) return null;
+            int top = s.Max(x => x.cls);
+            long m = 0;
+            foreach (var x in s.Where(x => x.cls == top)) m |= 1L << x.lp;
+            return m == 0 ? (long?)null : m;
+        }
+
+        /// <summary>Intel รุ่น 12 ขึ้นไป (P-core + E-core)</summary>
+        public static bool IsHybrid() => PCoreMask(CpuSets()) != null;
+
+        /// <summary>'off' | 'auto' | 'pcores' | 'ccd0' | 'ccd1' | 'nosmt' | 0xHEX — mask แบบ int64 (รองรับ 64 CPU)</summary>
         public static long? AffinityMask(string mode)
         {
             int n = Math.Min(64, Environment.ProcessorCount);
@@ -112,7 +156,17 @@ namespace FrameX.Tweaks
             switch (mode)
             {
                 case "": case "off": return null;
-                case "auto": return IsDualCcdX3D(Fmo.Win.Cpu) ? ccd0 : (long?)null;   // V-Cache อยู่ที่ CCD0 = logical ครึ่งแรก
+                case "auto":
+                    if (IsDualCcdX3D(Fmo.Win.Cpu)) return ccd0;   // V-Cache อยู่ที่ CCD0 = logical ครึ่งแรก
+                    // Intel hybrid บน Windows 10: ไม่มี Thread Director -> thread ของเกมอาจไปตกที่ E-core (Windows 11 จัดการเองได้ดีกว่า ไม่แตะ)
+                    if (!(Fmo.Win?.IsWin11 ?? true)) { var pm = PCoreMask(CpuSets()); if (pm.HasValue) return pm; }
+                    return null;
+                case "pcores":
+                    {
+                        var pm = PCoreMask(CpuSets());
+                        if (!pm.HasValue) Fmo.Log("  pcores: CPU นี้ไม่ใช่แบบ P-core + E-core (หรือ Windows ไม่รายงาน) — ข้าม", LogLevel.WARN);
+                        return pm;
+                    }
                 case "ccd0": return ccd0;
                 case "ccd1": return all ^ ccd0;
                 case "nosmt":

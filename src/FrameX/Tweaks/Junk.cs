@@ -302,7 +302,7 @@ namespace FrameX.Tweaks
         {
             bool running = FiveM.Running();
             long total = 0;
-            Fmo.Log("===== เคลียร์ขยะ =====", LogLevel.HEAD);
+            Fmo.Log("===== ล้างขยะ =====", LogLevel.HEAD);
             foreach (var c in cats)
             {
                 if (c.GameClosed && running) { Fmo.Log($"  ข้าม {c.Name}: ปิด FiveM ก่อน", LogLevel.WARN); done?.Invoke(c, 0); continue; }
@@ -313,7 +313,7 @@ namespace FrameX.Tweaks
                 Fmo.Log($"  {c.Name}: ลบ {Human(got)}", got > 0 ? LogLevel.OK : LogLevel.INFO);
                 done?.Invoke(c, got);
             }
-            Fmo.Log($"เคลียร์ขยะเสร็จ — ได้พื้นที่คืน {Human(total)}", LogLevel.OK);
+            Fmo.Log($"ล้างขยะเสร็จ — ได้พื้นที่คืน {Human(total)}", LogLevel.OK);
             return total;
         }
     }

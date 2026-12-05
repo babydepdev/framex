@@ -70,6 +70,7 @@ namespace FrameX.Tweaks
         {
             string code = NormalizeCode(p.Code) ?? throw new FmoException("รหัสเซิร์ฟไม่ถูกต้อง: " + p.Code);
             Fmo.Log($"เข้าเซิร์ฟ '{p.Name}' ({code})", LogLevel.HEAD);
+            AutoTune.MarkLaunch(p);   // ให้ Auto mode รู้ว่าการเล่นครั้งนี้คือเซิร์ฟไหน (FPS เป้าหมาย)
             if (!string.IsNullOrEmpty(p.Graphics))
             {
                 if (FiveM.Running()) Fmo.Log("  FiveM เปิดอยู่ — ไม่เปลี่ยนกราฟิก (เกมจะเขียนทับ) ปิดเกมแล้วกดเล่นใหม่ถ้าต้องการกราฟิกของเซิร์ฟนี้", LogLevel.WARN);

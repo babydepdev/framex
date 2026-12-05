@@ -74,6 +74,7 @@ src/FrameX/
   Tweaks/FiveMInsight.cs  อ่าน log FiveM แยกราย server (เวลาเข้า, SCRIPT ERROR, ค้าง, asset ระหว่างเล่น, ดาวน์โหลดล้มเหลว), ล้าง game-storage ของ build เก่า, NUI storage, plugins, update channel
   Tweaks/Doctor.cs        วิเคราะห์ crash (Event Log + log FiveM), ทดสอบ ping/jitter/loss, โปรแกรมที่ชนกับ FiveM
   Tweaks/FpsInsight.cs    ประวัติ FPS จากการเล่นจริง (แยกเซิร์ฟ / ก่อน-หลังเปลี่ยน driver / tweak), หาสาเหตุกระตุก (จับคู่เฟรมกระตุกกับโปรแกรมที่แย่ง CPU/GPU/ดิสก์), แนะนำค่าจำกัด FPS
+  Tweaks/AutoTune.cs      FPS เป้าหมาย: ลดกราฟิกของเซิร์ฟที่บันทึกไว้ทีละขั้นหลังเล่นจริง (Auto mode) แล้ววัดผลรอบถัดไป — ไม่ดีขึ้นคืนค่าเดิม
   Tweaks/ScriptProfiler.cs อ่านไฟล์จาก 'profiler saveJSON' (F8 ใน FiveM) จัดอันดับ resource ของเซิร์ฟตาม ms ต่อเฟรม + ข้อความส่งแอดมิน
   Ui/                     WPF: MainWindow, SetupWindow, Dialogs, ToolWindows (ผลลัพธ์ / A/B / Live monitor), Theme
 config/presets/*.json     safe / balanced / extreme (ฝังใน exe)

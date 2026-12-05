@@ -24,6 +24,7 @@ namespace FrameX.Tweaks
             ["CpuThrottle"] = ("CPU วิ่งต่ำกว่าความเร็วพื้นฐาน", "ตรวจความร้อน CPU / power plan (power.plan) / โน้ตบุ๊กใช้แบต", "WARN"),
             ["NuiHeavy"] = ("NUI ของเซิร์ฟ (HUD/โทรศัพท์) กินเครื่องมาก", "เป็นที่สคริปต์ของเซิร์ฟ — ปิด HUD เสริม, แจ้งแอดมิน (เมนู 'คัดลอกส่งแอดมิน')", "WARN"),
             ["DpcHigh"] = ("driver แย่ง CPU (DPC สูง)", "อัปเดต driver LAN/Wi-Fi/เสียง/chipset, ใช้ LatencyMon หาตัว driver", "WARN"),
+            ["RamLow"] = ("RAM ของเครื่องใกล้เต็ม", "ปิดโปรแกรมที่ไม่ใช้ระหว่างเล่น (เร่งเกม), เปิด booster.memory, ให้ Windows จัดการ pagefile (sys.pagefile) หรือเพิ่ม RAM", "BAD"),
         };
 
         public static List<JObj> History()
@@ -40,14 +41,16 @@ namespace FrameX.Tweaks
             if (m.CpuPerfAvg > 0 && m.CpuPerfAvg < 85 && m.CpuUtilAvg > 30) f.Add("CpuThrottle");
             if (m.NuiCpuAvg >= 0 && (m.NuiCpuAvg >= 8 || (m.GameCpuAvg > 0 && m.NuiCpuAvg >= m.GameCpuAvg * 0.35) || m.NuiGpuAvg >= 8)) f.Add("NuiHeavy");
             if (m.DpcAvg >= 3 || m.DpcMax >= 10) f.Add("DpcHigh");
+            if (m.RamLow) f.Add("RamLow");
             return f;
         }
 
         /// <summary>บันทึกเมื่อเกมปิด (เรียกจาก Auto mode) — fps/stutter มีเมื่อมี PresentMon</summary>
-        public static void Save(MonSummary m, DateTime start, DateTime end, FrameMeter.Result fps = null, Stutter.Report stutter = null)
+        /// <returns>record ที่บันทึก (null = สั้นเกิน/ข้อมูลไม่พอ ไม่บันทึก)</returns>
+        public static JObj Save(MonSummary m, DateTime start, DateTime end, FrameMeter.Result fps = null, Stutter.Report stutter = null)
         {
             double minutes = (end - start).TotalMinutes;
-            if (m == null || m.Samples < 30 || minutes < MinMinutes) return;
+            if (m == null || m.Samples < 30 || minutes < MinMinutes) return null;
             string key = "", label = "";
             try
             {
@@ -64,7 +67,11 @@ namespace FrameX.Tweaks
             };
             // ประวัติ FPS: เทียบแยกเซิร์ฟ / ก่อน-หลังเปลี่ยน driver / ก่อน-หลังเปลี่ยนชุด tweak (FpsHistory)
             if (fps != null && fps.Frames > 100 && fps.AvgFps > 0)
-                rec["Fps"] = new JObj { ["Avg"] = Math.Round(fps.AvgFps, 1), ["Low1"] = Math.Round(fps.Low1Fps, 1), ["Frames"] = fps.Frames, ["Hitches"] = fps.Hitches };
+                rec["Fps"] = new JObj
+                {
+                    ["Avg"] = Math.Round(fps.AvgFps, 1), ["Low1"] = Math.Round(fps.Low1Fps, 1), ["Frames"] = fps.Frames, ["Hitches"] = fps.Hitches,
+                    ["CpuBound"] = Math.Round(fps.CpuBoundPct, 0), ["GpuBound"] = Math.Round(fps.GpuBoundPct, 0)
+                };
             if (stutter != null && fps != null && fps.Frames > 100) rec["Stutter"] = stutter.ToJObj();
             try { rec["Driver"] = AutoPlay.CurrentDrivers(); } catch { }
             try { rec["Tweaks"] = Drift.Load().Keys.OrderBy(x => x, StringComparer.Ordinal).Cast<object>().ToList(); } catch { }
@@ -73,6 +80,7 @@ namespace FrameX.Tweaks
             string fpsText = rec["Fps"] is JObj fj ? $" · FPS {fj["Avg"]} / 1% low {fj["Low1"]}" : "";
             Fmo.Log($"บันทึกการเล่น {minutes:0} นาที{(label != "" ? " (" + label + ")" : "")}{fpsText}: {(flags.Count == 0 ? "ไม่พบปัญหา" : "พบ " + string.Join(", ", flags))}" + (stutter != null && stutter.Count > 0 ? " · " + Stutter.Short(stutter) : ""), flags.Count == 0 ? LogLevel.OK : LogLevel.WARN);
             NotifyRecurring();
+            return rec;
         }
 
         private static List<string> F(JObj r) => (r["Flags"] as List<object> ?? new List<object>()).Select(x => Convert.ToString(x, Fmo.IC)).ToList();

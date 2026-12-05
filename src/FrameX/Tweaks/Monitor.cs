@@ -18,6 +18,7 @@ namespace FrameX.Tweaks
         public double VramGameMB = -1, VramUsedMB = -1, VramTotalMB = -1;
         public double GpuTempC = -1, GpuClockMHz = -1, GpuPowerW = -1, GpuPowerLimitW = -1, ZoneTempC = -1;
         public double GpuHotspotC = -1, GpuMemTempC = -1, GpuFanPct = -1;   // AMD (ADL)
+        public double RamAvailMB = -1, RamTotalMB = -1, CommitPct = -1;      // RAM ของเครื่อง (ไม่ใช่ VRAM)
         public Dictionary<int, double> GpuByPid;                             // % GPU (3D) ราย process
         public long ThrottleMask = -1;   // NVIDIA clocks_event_reasons
         public bool GameRunning;
@@ -44,13 +45,17 @@ namespace FrameX.Tweaks
         public double ThermalPct = -1, PowerCapPct = -1;
         public bool IsLaptop;
         public double GameCpuAvg = -1, NuiCpuAvg = -1, NuiCpuMax = -1, NuiGpuAvg = -1, NuiRamMaxMB = -1;
+        public double RamAvailMinMB = -1, RamTotalMB = -1, CommitMaxPct = -1;
+        /// <summary>RAM ของเครื่องใกล้เต็มระหว่างเล่น: เหลือน้อยกว่า 600 MB หรือ commit เกิน 92% (Windows เริ่มย้ายของลงดิสก์ → กระตุกหนัก)</summary>
+        public bool RamLow => (RamAvailMinMB >= 0 && RamAvailMinMB < 600) || CommitMaxPct >= 92;
 
         public JObj ToJObj() => new JObj
         {
             ["Samples"] = (long)Samples, ["GpuUtil"] = R(GpuUtilAvg), ["CpuUtil"] = R(CpuUtilAvg), ["CpuPerf"] = R(CpuPerfAvg), ["DpcAvg"] = R(DpcAvg, 2), ["DpcMax"] = R(DpcMax, 2),
             ["VramGameMaxMB"] = R(VramGameMaxMB, 0), ["VramUsedMaxMB"] = R(VramUsedMaxMB, 0), ["VramTotalMB"] = R(VramTotalMB, 0),
             ["GpuTempMax"] = R(GpuTempMax, 0), ["GpuHotspotMax"] = R(GpuHotspotMax, 0), ["GpuMemTempMax"] = R(GpuMemTempMax, 0), ["ThermalPct"] = R(ThermalPct, 0), ["PowerCapPct"] = R(PowerCapPct, 0),
-            ["GameCpu"] = R(GameCpuAvg), ["NuiCpu"] = R(NuiCpuAvg), ["NuiGpu"] = R(NuiGpuAvg), ["NuiRamMB"] = R(NuiRamMaxMB, 0)
+            ["GameCpu"] = R(GameCpuAvg), ["NuiCpu"] = R(NuiCpuAvg), ["NuiGpu"] = R(NuiGpuAvg), ["NuiRamMB"] = R(NuiRamMaxMB, 0),
+            ["RamAvailMinMB"] = R(RamAvailMinMB, 0), ["RamTotalMB"] = R(RamTotalMB, 0), ["CommitMaxPct"] = R(CommitMaxPct, 0)
         };
         private static double R(double v, int d = 1) => Math.Round(v, d);
 
@@ -86,6 +91,13 @@ namespace FrameX.Tweaks
                              (GameCpuAvg > 0 ? $" — ตัวเกมใช้ CPU {GameCpuAvg:0.0}%" : "");
                 bool heavy = NuiCpuAvg >= 8 || (GameCpuAvg > 0 && NuiCpuAvg >= GameCpuAvg * 0.35) || NuiGpuAvg >= 8;
                 f.Add(new Finding(heavy ? "WARN" : "OK", "NUI", msg, heavy ? "UI ของเซิร์ฟกินเครื่องมาก (เป็นที่สคริปต์ของเซิร์ฟ) — ปิด HUD/minimap เสริมที่ไม่ใช้ในเมนูของเซิร์ฟ, ปิดโทรศัพท์เมื่อไม่ใช้, แจ้งแอดมินว่า NUI หนัก" : ""));
+            }
+            if (RamAvailMinMB >= 0)
+            {
+                string msg = $"RAM ของเครื่องเหลือน้อยสุด {RamAvailMinMB / 1024:0.0} GB" + (RamTotalMB > 0 ? $" จาก {RamTotalMB / 1024:0} GB" : "") + (CommitMaxPct >= 0 ? $" · commit สูงสุด {CommitMaxPct:0}%" : "");
+                if (RamLow) f.Add(new Finding("BAD", "RAM", msg + " — ใกล้เต็ม: Windows ย้ายของลงดิสก์ระหว่างเล่น → กระตุกหนัก/texture หาย",
+                    "ปิด Chrome/Discord/โปรแกรมที่ไม่ใช้ระหว่างเล่น (เร่งเกม), เปิด booster.memory, ตั้ง pagefile ให้ Windows จัดการ (sys.pagefile), RAM 16 GB ขึ้นไปสำหรับเซิร์ฟใหญ่"));
+                else f.Add(new Finding("OK", "RAM", msg));
             }
             if (DpcMax >= 0)
             {
@@ -127,6 +139,19 @@ namespace FrameX.Tweaks
         [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
         [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr h);
         private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct MEMORYSTATUSEX { public uint dwLength, dwMemoryLoad; public ulong ullTotalPhys, ullAvailPhys, ullTotalPageFile, ullAvailPageFile, ullTotalVirtual, ullAvailVirtual, ullAvailExtendedVirtual; }
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)] private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX m);
+
+        /// <summary>RAM ว่าง / ทั้งหมด (MB) และ commit ที่ใช้ไป (% ของ RAM + pagefile)</summary>
+        public static (double availMB, double totalMB, double commitPct) RamState()
+        {
+            var m = new MEMORYSTATUSEX { dwLength = (uint)System.Runtime.InteropServices.Marshal.SizeOf(typeof(MEMORYSTATUSEX)) };
+            if (!GlobalMemoryStatusEx(ref m) || m.ullTotalPhys == 0) return (-1, -1, -1);
+            double commit = m.ullTotalPageFile == 0 ? -1 : (m.ullTotalPageFile - m.ullAvailPageFile) * 100.0 / m.ullTotalPageFile;
+            return (m.ullAvailPhys / 1048576.0, m.ullTotalPhys / 1048576.0, commit);
+        }
 
         /// <summary>อ่าน+เขียนดิสก์ของ process (MB/s) ระหว่าง 2 รอบ</summary>
         private double ProcIo(int pid)
@@ -356,6 +381,7 @@ namespace FrameX.Tweaks
                 catch { _lastZone = -1; }
             }
             s.ZoneTempC = _lastZone;
+            try { (s.RamAvailMB, s.RamTotalMB, s.CommitPct) = RamState(); } catch { }
             s.GameRunning = _pid > 0;
             if (others != null)
             {
@@ -410,6 +436,7 @@ namespace FrameX.Tweaks
             m.GpuDeltaMax = Max(x => x.GpuHotspotC >= 0 && x.GpuTempC >= 0 ? x.GpuHotspotC - x.GpuTempC : -1);
             m.GameCpuAvg = Avg(x => x.GameCpu); m.NuiCpuAvg = Avg(x => x.NuiCpu); m.NuiCpuMax = Max(x => x.NuiCpu);
             m.NuiGpuAvg = Avg(x => x.NuiGpu); m.NuiRamMaxMB = Max(x => x.NuiRamMB);
+            m.RamAvailMinMB = Min(x => x.RamAvailMB); m.RamTotalMB = Max(x => x.RamTotalMB); m.CommitMaxPct = Max(x => x.CommitPct);
             var masks = s.Where(x => x.ThrottleMask >= 0).ToList();
             if (masks.Count > 0)
             {
