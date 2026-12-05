@@ -112,7 +112,7 @@ namespace FrameX.Ui
             Closing += OnClosing;
             SizeChanged += (s, e) => { Responsive(); UpdateCounts(); };
             StateChanged += (s, e) => Responsive();
-            Closed += (s, e) => { Fmo.LogSink = null; _logTimer.Stop(); _pcPage?.HidePage(); try { _overlay?.Close(); } catch { } _overlay = null; };
+            Closed += (s, e) => { Fmo.LogSink = null; _logTimer.Stop(); _pcPage?.HidePage(); try { _overlay?.Close(); } catch { } _overlay = null; try { _inputOverlay?.Close(); } catch { } _inputOverlay = null; try { _ioDialog?.Close(); } catch { } };
             // Ctrl+F = ไปหน้าเครื่องมือแล้วค้นหา
             PreviewKeyDown += (s, e) =>
             {
@@ -130,6 +130,7 @@ namespace FrameX.Ui
                 if (Fmo.UserMismatch()) Fmo.Log($"โปรแกรมรันด้วยบัญชี {Fmo.CurrentUser()} ไม่ใช่บัญชีที่ log on อยู่ — ค่า HKCU/FiveM จะไปลงบัญชีนั้น", LogLevel.WARN);
                 CheckStatus(() => CheckDrift(quietIfNone: true));
                 if (OverlayEnabled) try { _overlay = new OverlayWindow(); _overlay.Begin(); } catch { _overlay = null; }
+                if (InputSettings.Enabled) try { _inputOverlay = new InputOverlayWindow(InputSettings); _inputOverlay.Begin(); } catch { _inputOverlay = null; }
                 // ตรวจอัปเดตเงียบ ๆ วันละครั้ง (เฉพาะเมื่อผู้ใช้ตั้งแหล่งอัปเดตไว้) — ไม่เด้งหน้าต่าง แค่ขึ้นในหน้าเครื่องมือ
                 if (Fmo.IsInstalledCopy && Updater.DueForCheck())
                     Task.Run(() =>
@@ -176,6 +177,39 @@ namespace FrameX.Ui
             if (!on && _overlay != null) { _overlay.Close(); _overlay = null; }
             if (on) Notify("เปิดแถบ FPS มุมจอแล้ว — ขึ้นเองเมื่อเปิด FiveM (เห็นเฉพาะโหมด Windowed Borderless) · FrameX ต้องเปิดค้างไว้" + (FrameMeter.Available ? "" : " · ตัวเลข FPS ต้องดาวน์โหลด PresentMon ก่อน (การ์ดถัดไป)"), LogLevel.OK);
             else Notify("ปิดแถบ FPS มุมจอแล้ว", LogLevel.OK);
+        }
+
+        // ---------------------------------------------------------------- แถบปุ่มกด (คีย์บอร์ดฝั่งซ้าย + เมาส์) สำหรับอัดคลิป
+        private InputOverlayWindow _inputOverlay;
+        private InputOverlayDialog _ioDialog;
+        private InputOverlaySettings _ioSettings;
+        private InputOverlaySettings InputSettings => _ioSettings ?? (_ioSettings = InputOverlaySettings.Load());
+
+        private void SetInputOverlay(bool on)
+        {
+            var s = InputSettings;
+            s.Enabled = on; s.Save();
+            if (on && _inputOverlay == null) { _inputOverlay = new InputOverlayWindow(s); _inputOverlay.Begin(); }
+            if (!on && _inputOverlay != null) { _inputOverlay.Close(); _inputOverlay = null; }
+            if (on) Notify("เปิดแถบปุ่มกดแล้ว — ขึ้นเองเมื่อหน้าต่าง FiveM อยู่หน้าสุด (โหมด Windowed Borderless) · FrameX ต้องเปิดค้างไว้", LogLevel.OK);
+            else Notify("ปิดแถบปุ่มกดแล้ว", LogLevel.OK);
+        }
+
+        private void ShowInputOverlaySettings()
+        {
+            if (_ioDialog != null) { _ioDialog.Activate(); return; }
+            var s = InputSettings;
+            // ไม่ใช้ ShowDialog: หน้าต่าง modal จะปิดการกดหน้าต่างอื่นทั้งหมด รวมถึงแถบที่ต้องลากจัดตำแหน่ง
+            _ioDialog = new InputOverlayDialog(this, s, () => { s.Save(); _inputOverlay?.Apply(s); }, () =>
+            {
+                if (_inputOverlay != null) { _inputOverlay.BeginArrange(() => s.Save()); return; }
+                // ปิดแถบอยู่: เปิดชั่วคราวเพื่อจัดตำแหน่ง แล้วปิดเมื่อเสร็จ
+                var tmp = new InputOverlayWindow(s);
+                tmp.Show();
+                tmp.BeginArrange(() => { s.Save(); tmp.Close(); });
+            });
+            _ioDialog.Closed += (o, e) => { _ioDialog = null; if (_inputOverlay?.Arranging == true) _inputOverlay.EndArrange(); };
+            _ioDialog.Show();
         }
 
         // ================================================================ layout
@@ -1566,6 +1600,9 @@ namespace FrameX.Ui
             ApSwitch("", "พัก Windows Update ระหว่างเล่น", "พักการดาวน์โหลดเบื้องหลังตอนเปิด FiveM", ap.PauseUpdates, (s, v) => s.PauseUpdates = v);
             ApSwitch("", "ล้าง cache เมื่อ driver การ์ดจอเปลี่ยน", "ล้าง shader cache + cache FiveM ให้อัตโนมัติ", ap.DriverWatch, (s, v) => s.DriverWatch = v);
             play.Add(Switch("", "FPS / อุณหภูมิมุมจอ", "แถบเล็กมุมจอระหว่างเล่น (เห็นเฉพาะโหมด Windowed Borderless)", OverlayEnabled, v => Guard(() => SetOverlay(v))));
+            var ioTool = Switch("", "แถบปุ่มกด (คีย์บอร์ด + เมาส์)", "คีย์บอร์ดฝั่งซ้าย + เมาส์มุมจอ ให้คลิปที่อัดเห็นปุ่มที่กด · ไม่เก็บปุ่มที่กด · ซ่อนตอนพิมพ์แชท", InputSettings.Enabled, v => Guard(() => SetInputOverlay(v)));
+            ioTool.Settings = () => Guard(ShowInputOverlaySettings); ioTool.Keywords = "input overlay keyboard mouse คีย์บอร์ด เมาส์ อัดคลิป obs ปุ่มกด";
+            play.Add(ioTool);
             if (!FrameMeter.Available)
                 play.Add(Tool("", "ดาวน์โหลด PresentMon ของ Intel", "จำเป็นสำหรับตัวเลข FPS (ประวัติ FPS / มุมจอ / ทำไมเกมสะดุด)", G(() => RunBusy("ดาวน์โหลด PresentMon...", () => Tools.EnsurePresentMon(Confirm))), "presentmon download"));
             play.Add(Tool("", "Power plan", _curPlan != null ? "ใช้อยู่: " + _curPlan : "เลือก / เพิ่ม power plan (รวมชุด Atom)", G(ShowPower), "power plan พลังงาน"));

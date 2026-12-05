@@ -621,6 +621,51 @@ namespace FrameX.Tweaks
                 if (g6 != null || m6 != null) fails.Add("AutoTune: ถึงเป้าแล้วต้องไม่เปลี่ยน");
             }
             catch (Exception e) { fails.Add("AutoTune: " + e.Message); }
+
+            // แถบปุ่มกด: scan code -> ปุ่ม (ปุ่ม E0 ฝั่งขวา/ลูกศร/มีเดีย ต้องไม่ถูกนับเป็นปุ่มฝั่งซ้าย)
+            void Scan(int make, bool e0, string want) { string k = RawInput.KeyFromScan(make, e0, false); if (k != want) fails.Add($"KeyFromScan(0x{make:X2}, e0={e0}) = {k ?? "null"} (ต้องเป็น {want ?? "null"})"); }
+            Scan(0x11, false, "W"); Scan(0x1E, false, "A"); Scan(0x1F, false, "S"); Scan(0x20, false, "D");
+            Scan(0x01, false, "Esc"); Scan(0x02, false, "1"); Scan(0x06, false, "5"); Scan(0x07, false, null);
+            Scan(0x2A, false, "Shift"); Scan(0x36, false, null);     // Shift ขวา
+            Scan(0x1D, false, "Ctrl"); Scan(0x1D, true, null);       // Ctrl ขวา
+            Scan(0x38, false, "Alt"); Scan(0x38, true, null);        // Alt ขวา / AltGr
+            Scan(0x5B, true, "Win"); Scan(0x39, false, "Space");
+            Scan(0x48, true, null); Scan(0x4B, true, null); Scan(0x50, true, null); Scan(0x4D, true, null);   // ลูกศร
+            Scan(0x2A, true, null);                                  // Shift ปลอมที่มากับลูกศร
+            Scan(0x20, true, null); Scan(0x22, true, null);          // ปุ่มมีเดีย (Mute / Play) ต้องไม่กลายเป็น D / G
+            Scan(0x1C, false, "Enter"); Scan(0x1C, true, "Enter");
+            if (RawInput.KeyFromScan(0x1D, false, true) != null) fails.Add("KeyFromScan: Pause (E1) ต้องได้ null");
+
+            // ซ่อนตอนพิมพ์แชท: T -> ซ่อน · Enter / Esc -> แสดงต่อ · ปุ่มปล่อยผ่านเสมอ
+            {
+                var g = new RawInput.ChatGate();
+                if (!g.Allow("W", true)) fails.Add("ChatGate: ก่อนกด T ต้องแสดง");
+                if (g.Allow("T", true) || !g.Hidden) fails.Add("ChatGate: กด T ต้องซ่อน");
+                if (g.Allow("A", true)) fails.Add("ChatGate: ระหว่างพิมพ์แชทต้องไม่แสดง");
+                if (!g.Allow("W", false)) fails.Add("ChatGate: ปล่อยปุ่มต้องผ่านเสมอ");
+                if (g.Allow("Enter", true) || g.Hidden) fails.Add("ChatGate: Enter ต้องกลับมาแสดง");
+                if (!g.Allow("D", true)) fails.Add("ChatGate: หลัง Enter ต้องแสดง");
+                g.Allow("T", true);
+                if (g.Allow("Esc", true) || g.Hidden) fails.Add("ChatGate: Esc ต้องกลับมาแสดง");
+                var off = new RawInput.ChatGate { Enabled = false };
+                if (!off.Allow("T", true) || !off.Allow("A", true) || off.Hidden) fails.Add("ChatGate: ปิดตัวเลือกแล้วต้องแสดงทุกปุ่ม");
+            }
+
+            // ค่าตั้งแถบปุ่มกด: ไฟล์ไม่มี / ค่าเสีย -> ค่าเริ่มต้น หรือบีบให้อยู่ในช่วง
+            try
+            {
+                var d = FrameX.Ui.InputOverlaySettings.FromJson(null);
+                if (d.Enabled || d.Layout != "full" || d.Corner != "BR" || d.Scale != 1.0 || !d.HideChat || d.Chroma || d.PressColor != FrameX.Ui.InputOverlaySettings.DefaultColor) fails.Add("InputOverlaySettings: ค่าเริ่มต้นผิด");
+                var bad = FrameX.Ui.InputOverlaySettings.FromJson(Json.Parse("{\"Enabled\":\"yes\",\"Layout\":\"huge\",\"Corner\":\"Custom\",\"Scale\":\"abc\",\"Opacity\":7,\"PressColor\":\"red\",\"HideChat\":false,\"X\":null}"));
+                if (!bad.Enabled || bad.Layout != "full" || bad.Corner != "BR" || bad.Scale != 1.0 || bad.Opacity != 1.0 || bad.PressColor != FrameX.Ui.InputOverlaySettings.DefaultColor || bad.HideChat)
+                    fails.Add($"InputOverlaySettings ค่าเสีย: {bad.Layout} {bad.Corner} {bad.Scale} {bad.Opacity} {bad.PressColor} hide={bad.HideChat}");
+                var ok = FrameX.Ui.InputOverlaySettings.FromJson(Json.Parse("{\"Layout\":\"compact\",\"Corner\":\"Custom\",\"X\":100,\"Y\":50,\"Scale\":9,\"Opacity\":0,\"PressColor\":\"#3ba7ff\",\"Chroma\":true}"));
+                if (ok.Layout != "compact" || ok.Corner != "Custom" || ok.X != 100 || ok.Y != 50 || ok.Scale != 2.0 || ok.Opacity != 0.2 || ok.PressColor != "#3BA7FF" || !ok.Chroma || !ok.HideChat)
+                    fails.Add($"InputOverlaySettings: {ok.Layout} {ok.Corner} {ok.X},{ok.Y} {ok.Scale} {ok.Opacity} {ok.PressColor}");
+                var rt = FrameX.Ui.InputOverlaySettings.FromJson(ok.ToJson());
+                if (rt.Corner != "Custom" || rt.X != 100 || rt.Layout != "compact" || rt.PressColor != "#3BA7FF") fails.Add("InputOverlaySettings: บันทึกแล้วอ่านกลับไม่ตรง");
+            }
+            catch (Exception e) { fails.Add("InputOverlaySettings: " + e.Message); }
             return fails;
         }
 

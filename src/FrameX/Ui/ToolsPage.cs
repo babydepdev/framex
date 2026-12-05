@@ -21,6 +21,7 @@ namespace FrameX.Ui
             public string Icon = "", Title, Desc, Keywords, Badge;
             public Action Run;                                  // การ์ดกดได้
             public bool? On; public Action<bool> Toggle;        // สวิตช์ (ทำทันที)
+            public Action Settings;                             // ปุ่ม "ตั้งค่า" ข้างสวิตช์ (ถ้ามี)
             public List<KeyValuePair<string, Action>> Choices;  // ปุ่มย่อยในการ์ด
             public bool Primary;                                // แนะนำ (ไอคอนสีแดง)
         }
@@ -146,11 +147,20 @@ namespace FrameX.Ui
                 AutomationProperties.SetName(cb, t.Title);
                 AutomationProperties.SetHelpText(cb, t.Desc ?? "");
                 cb.Click += (s, e) => t.Toggle(cb.IsChecked == true);
-                Grid.SetColumn(cb, 2); g.Children.Add(cb);
+                if (t.Settings != null)
+                {
+                    var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                    var set = new Button { Content = "ตั้งค่า", Padding = new Thickness(10, 4, 10, 4), FontSize = 12.5, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+                    AutomationProperties.SetName(set, t.Title + ": ตั้งค่า");
+                    set.Click += (s, e) => t.Settings();
+                    right.Children.Add(set); right.Children.Add(cb);
+                    Grid.SetColumn(right, 2); g.Children.Add(right);
+                }
+                else { Grid.SetColumn(cb, 2); g.Children.Add(cb); }
                 var c = Glass.Card(g, margin, 16, 0x0C); c.Padding = new Thickness(14, 12, 14, 12);
                 // กดที่การ์ดตรงไหนก็ได้ = สลับสวิตช์
                 c.Cursor = Cursors.Hand;
-                c.MouseLeftButtonUp += (s, e) => { if (e.OriginalSource is DependencyObject d && IsIn<CheckBox>(d)) return; cb.IsChecked = cb.IsChecked != true; t.Toggle(cb.IsChecked == true); };
+                c.MouseLeftButtonUp += (s, e) => { if (e.OriginalSource is DependencyObject d && (IsIn<CheckBox>(d) || IsIn<ButtonBase>(d))) return; cb.IsChecked = cb.IsChecked != true; t.Toggle(cb.IsChecked == true); };
                 return c;
             }
 
