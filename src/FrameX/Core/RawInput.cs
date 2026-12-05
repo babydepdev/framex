@@ -17,11 +17,11 @@ namespace FrameX.Core
         /// <summary>
         /// ชื่อปุ่มจาก scan code (set 1) — คืน null ถ้าไม่ใช่ปุ่มที่ overlay รู้จัก
         /// e0 = ปุ่มชุดขยาย (Ctrl/Alt ขวา, ลูกศร, Insert/Home/…, ปุ่มมีเดีย) · e1 = Pause
-        /// ปุ่มฝั่งขวาใช้ชื่อแยก (RCtrl / RAlt / RShift) จึงไม่ไปติดไฟปุ่มฝั่งซ้าย · ปุ่ม numpad ไม่แสดง
+        /// ปุ่มฝั่งขวาใช้ชื่อแยก (RCtrl / RAlt / RShift) จึงไม่ไปติดไฟปุ่มฝั่งซ้าย · numpad ขึ้นต้นด้วย Num
         /// </summary>
         public static string KeyFromScan(int makeCode, bool e0, bool e1)
         {
-            if (e1) return null;
+            if (e1) return makeCode == 0x1D ? "Pause" : null;   // Pause = E1 1D (แล้วตามด้วย 45 ที่ต้องข้าม — ดู Read)
             if (e0)
             {
                 switch (makeCode)
@@ -31,7 +31,10 @@ namespace FrameX.Core
                     case 0x5D: return "Menu";
                     case 0x1D: return "RCtrl";
                     case 0x38: return "RAlt";    // Alt ขวา / AltGr
-                    case 0x1C: return "Enter";   // Enter ของ numpad
+                    case 0x1C: return "NumEnter";   // Enter ของ numpad
+                    case 0x35: return "Num/";
+                    case 0x37: return "PrtSc";
+                    case 0x46: return "Pause";      // Ctrl+Pause (Break)
                     case 0x52: return "Ins";
                     case 0x47: return "Home";
                     case 0x49: return "PgUp";
@@ -42,7 +45,7 @@ namespace FrameX.Core
                     case 0x4B: return "Left";
                     case 0x50: return "Down";
                     case 0x4D: return "Right";
-                    default: return null;        // Shift ปลอมของลูกศร (E0 2A / E0 36), ปุ่มมีเดีย (E0 20/22/2E/30 ...), numpad /
+                    default: return null;        // Shift ปลอมของลูกศร (E0 2A / E0 36), ปุ่มมีเดีย (E0 20/22/2E/30 ...)
                 }
             }
             if (makeCode >= 0x3B && makeCode <= 0x44) return "F" + (makeCode - 0x3A);   // F1–F10
@@ -60,6 +63,9 @@ namespace FrameX.Core
             Row(0x1E, "A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'", "`", "Shift", "\\");
             Row(0x2C, "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "RShift");
             a[0x38] = "Alt"; a[0x39] = "Space"; a[0x3A] = "Caps"; a[0x57] = "F11"; a[0x58] = "F12";
+            a[0x37] = "Num*"; a[0x45] = "NumLock"; a[0x46] = "ScrLk"; a[0x54] = "PrtSc";   // 0x54 = Alt+PrintScreen
+            // numpad (ไม่มี E0 = ปุ่ม numpad เสมอ ไม่ว่า NumLock เปิดหรือปิด — ลูกศร/Home ชุดแยกจะมี E0)
+            Row(0x47, "Num7", "Num8", "Num9", "Num-", "Num4", "Num5", "Num6", "Num+", "Num1", "Num2", "Num3", "Num0", "Num.");
             return a;
         }
 
@@ -78,7 +84,7 @@ namespace FrameX.Core
                 if (!Enabled) { Hidden = false; return true; }
                 if (!down) return true;
                 if (!Hidden && key == "T") { Hidden = true; return false; }
-                if (Hidden && (key == "Enter" || key == "Esc")) { Hidden = false; return false; }
+                if (Hidden && (key == "Enter" || key == "NumEnter" || key == "Esc")) { Hidden = false; return false; }
                 return !Hidden;
             }
 
@@ -131,6 +137,7 @@ namespace FrameX.Core
         public event Action<string, bool> Changed;
 
         private readonly HashSet<string> _down = new HashSet<string>(StringComparer.Ordinal);   // ใช้ใน thread ของ RawInput เท่านั้น
+        private bool _afterPause;
         private readonly string _cls = "FrameXRawInput_" + Guid.NewGuid().ToString("N");
         private WndProcFn _proc;   // เก็บไว้ไม่ให้ GC เก็บ delegate
         private IntPtr _hwnd, _buf; private uint _bufSize;
@@ -230,7 +237,11 @@ namespace FrameX.Core
                 int vk = (ushort)Marshal.ReadInt16(_buf, _hdr + 6);
                 if (make == 0xFF) return;                                  // keyboard overrun
                 if (make == 0 && vk != 0) make = (int)MapVirtualKey((uint)vk, 0);   // คีย์บอร์ดบางรุ่นไม่ส่ง scan code
-                string key = KeyFromScan(make, (flags & RI_KEY_E0) != 0, (flags & RI_KEY_E1) != 0);
+                bool e1 = (flags & RI_KEY_E1) != 0;
+                // Pause ส่งมา 2 ชิ้น: E1 1D แล้ว 45 (ซ้ำกับ NumLock) — ข้ามชิ้นที่ 2
+                if (!e1 && make == 0x45 && _afterPause) { _afterPause = false; return; }
+                _afterPause = e1 && make == 0x1D;
+                string key = KeyFromScan(make, (flags & RI_KEY_E0) != 0, e1);
                 if (key == null) return;
                 bool down = (flags & RI_KEY_BREAK) == 0;
                 if (down ? !_down.Add(key) : !_down.Remove(key)) return;   // กดค้าง (auto-repeat) ไม่ส่งซ้ำ

@@ -631,15 +631,23 @@ namespace FrameX.Tweaks
             Scan(0x38, false, "Alt"); Scan(0x38, true, "RAlt");
             Scan(0x5B, true, "Win"); Scan(0x39, false, "Space");
             Scan(0x48, true, "Up"); Scan(0x4B, true, "Left"); Scan(0x50, true, "Down"); Scan(0x4D, true, "Right");   // ลูกศร
-            Scan(0x48, false, null); Scan(0x52, false, null);   // numpad 8 / 0
+            Scan(0x48, false, "Num8"); Scan(0x52, false, "Num0"); Scan(0x37, false, "Num*"); Scan(0x35, true, "Num/"); Scan(0x45, false, "NumLock");   // numpad
+            Scan(0x37, true, "PrtSc"); Scan(0x46, false, "ScrLk");
             Scan(0x3B, false, "F1"); Scan(0x44, false, "F10"); Scan(0x57, false, "F11"); Scan(0x58, false, "F12");
             Scan(0x29, false, "`"); Scan(0x2B, false, "\\"); Scan(0x23, false, "H"); Scan(0x32, false, "M"); Scan(0x0E, false, "Back");
             Scan(0x5C, true, "RWin"); Scan(0x53, true, "Del"); Scan(0x47, true, "Home");
             foreach (var fk in FrameX.Ui.InputOverlayWindow.FullBoard) if (fk.id == null) fails.Add("FullBoard: id ว่าง");
             Scan(0x2A, true, null); Scan(0x36, true, null);          // Shift ปลอมที่มากับลูกศร
             Scan(0x20, true, null); Scan(0x22, true, null);          // ปุ่มมีเดีย (Mute / Play) ต้องไม่กลายเป็น D / G
-            Scan(0x1C, false, "Enter"); Scan(0x1C, true, "Enter");
-            if (RawInput.KeyFromScan(0x1D, false, true) != null) fails.Add("KeyFromScan: Pause (E1) ต้องได้ null");
+            Scan(0x1C, false, "Enter"); Scan(0x1C, true, "NumEnter");
+            if (RawInput.KeyFromScan(0x1D, false, true) != "Pause") fails.Add("KeyFromScan: E1 1D ต้องได้ Pause");
+            {
+                // ทุกปุ่มบนแผงต้องมี scan code ที่ส่งมาถึง (ไม่งั้นเลือกแล้วไม่มีวันติดไฟ)
+                var reach = new HashSet<string>();
+                for (int mc = 0; mc < 0x80; mc++) foreach (bool e0 in new[] { false, true }) { var k = RawInput.KeyFromScan(mc, e0, false); if (k != null) reach.Add(k); }
+                reach.Add("Pause");
+                foreach (var fk in FrameX.Ui.InputOverlayWindow.FullBoard) if (!reach.Contains(fk.id)) fails.Add("FullBoard: ปุ่ม " + fk.id + " ไม่มี scan code");
+            }
 
             // ซ่อนตอนพิมพ์แชท: T -> ซ่อน · Enter / Esc -> แสดงต่อ · ปุ่มปล่อยผ่านเสมอ
             {
@@ -649,6 +657,8 @@ namespace FrameX.Tweaks
                 if (g.Allow("A", true)) fails.Add("ChatGate: ระหว่างพิมพ์แชทต้องไม่แสดง");
                 if (!g.Allow("W", false)) fails.Add("ChatGate: ปล่อยปุ่มต้องผ่านเสมอ");
                 if (g.Allow("Enter", true) || g.Hidden) fails.Add("ChatGate: Enter ต้องกลับมาแสดง");
+                g.Allow("T", true);
+                if (g.Allow("NumEnter", true) || g.Hidden) fails.Add("ChatGate: Enter ของ numpad ต้องกลับมาแสดง");
                 if (!g.Allow("D", true)) fails.Add("ChatGate: หลัง Enter ต้องแสดง");
                 g.Allow("T", true);
                 if (g.Allow("Esc", true) || g.Hidden) fails.Add("ChatGate: Esc ต้องกลับมาแสดง");

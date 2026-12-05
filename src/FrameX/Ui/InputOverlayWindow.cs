@@ -112,23 +112,32 @@ namespace FrameX.Ui
         };
 
         /// <summary>คีย์บอร์ดทั้งแผง (ตำแหน่งจริง) — ใช้กับ "เลือกปุ่มเอง" แล้ววาดเฉพาะปุ่มที่เลือก</summary>
-        public static readonly (string id, string label, double x, double y, double w)[] FullBoard = BuildFull();
+        public static readonly (string id, string label, double x, double y, double w, double h)[] FullBoard = BuildFull();
 
-        private static (string, string, double, double, double)[] BuildFull()
+        private static (string, string, double, double, double, double)[] BuildFull()
         {
-            var l = new List<(string, string, double, double, double)>();
-            void Row(double x, double y, params string[] ids) { foreach (var id in ids) { l.Add((id, id, x, y, 1)); x += 1; } }
-            l.Add(("Esc", "Esc", 0, 0, 1));
-            for (int i = 1; i <= 12; i++) l.Add(("F" + i, "F" + i, 1 + i + (i > 4 ? 0.5 : 0) + (i > 8 ? 0.5 : 0), 0, 1));
-            Row(0, 1.25, "`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="); l.Add(("Back", "⌫", 13, 1.25, 2));
-            l.Add(("Tab", "Tab", 0, 2.25, 1.5)); Row(1.5, 2.25, "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]"); l.Add(("\\", "\\", 13.5, 2.25, 1.5));
-            l.Add(("Caps", "Caps", 0, 3.25, 1.75)); Row(1.75, 3.25, "A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'"); l.Add(("Enter", "Enter", 12.75, 3.25, 2.25));
-            l.Add(("Shift", "Shift", 0, 4.25, 2.25)); Row(2.25, 4.25, "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/"); l.Add(("RShift", "Shift", 12.25, 4.25, 2.75));
-            l.Add(("Ctrl", "Ctrl", 0, 5.25, 1.25)); l.Add(("Win", "Win", 1.25, 5.25, 1.25)); l.Add(("Alt", "Alt", 2.5, 5.25, 1.25)); l.Add(("Space", "Space", 3.75, 5.25, 6.25));
-            l.Add(("RAlt", "Alt", 10, 5.25, 1.25)); l.Add(("RWin", "Win", 11.25, 5.25, 1.25)); l.Add(("Menu", "☰", 12.5, 5.25, 1.25)); l.Add(("RCtrl", "Ctrl", 13.75, 5.25, 1.25));
-            l.Add(("Ins", "Ins", 15.5, 1.25, 1)); l.Add(("Home", "Home", 16.5, 1.25, 1)); l.Add(("PgUp", "PgUp", 17.5, 1.25, 1));
-            l.Add(("Del", "Del", 15.5, 2.25, 1)); l.Add(("End", "End", 16.5, 2.25, 1)); l.Add(("PgDn", "PgDn", 17.5, 2.25, 1));
-            l.Add(("Up", "↑", 16.5, 4.25, 1)); l.Add(("Left", "←", 15.5, 5.25, 1)); l.Add(("Down", "↓", 16.5, 5.25, 1)); l.Add(("Right", "→", 17.5, 5.25, 1));
+            var l = new List<(string, string, double, double, double, double)>();
+            void A(string id, string label, double x, double y, double w, double h = 1) => l.Add((id, label, x, y, w, h));
+            void Row(double x, double y, params string[] ids) { foreach (var id in ids) { A(id, id, x, y, 1, 1); x += 1; } }
+            A("Esc", "Esc", 0, 0, 1);
+            for (int i = 1; i <= 12; i++) A("F" + i, "F" + i, 1 + i + (i > 4 ? 0.5 : 0) + (i > 8 ? 0.5 : 0), 0, 1);
+            Row(0, 1.25, "`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="); A("Back", "⌫", 13, 1.25, 2);
+            A("Tab", "Tab", 0, 2.25, 1.5); Row(1.5, 2.25, "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]"); A("\\", "\\", 13.5, 2.25, 1.5);
+            A("Caps", "Caps", 0, 3.25, 1.75); Row(1.75, 3.25, "A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'"); A("Enter", "Enter", 12.75, 3.25, 2.25);
+            A("Shift", "Shift", 0, 4.25, 2.25); Row(2.25, 4.25, "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/"); A("RShift", "Shift", 12.25, 4.25, 2.75);
+            A("Ctrl", "Ctrl", 0, 5.25, 1.25); A("Win", "Win", 1.25, 5.25, 1.25); A("Alt", "Alt", 2.5, 5.25, 1.25); A("Space", "Space", 3.75, 5.25, 6.25);
+            A("RAlt", "Alt", 10, 5.25, 1.25); A("RWin", "Win", 11.25, 5.25, 1.25); A("Menu", "☰", 12.5, 5.25, 1.25); A("RCtrl", "Ctrl", 13.75, 5.25, 1.25);
+            A("Ins", "Ins", 15.5, 1.25, 1); A("Home", "Home", 16.5, 1.25, 1); A("PgUp", "PgUp", 17.5, 1.25, 1);
+            A("Del", "Del", 15.5, 2.25, 1); A("End", "End", 16.5, 2.25, 1); A("PgDn", "PgDn", 17.5, 2.25, 1);
+            A("Up", "↑", 16.5, 4.25, 1); A("Left", "←", 15.5, 5.25, 1); A("Down", "↓", 16.5, 5.25, 1); A("Right", "→", 17.5, 5.25, 1);
+            // PrtSc / ScrLk / Pause เหนือชุด Ins–PgDn
+            A("PrtSc", "PrtSc", 15.5, 0, 1); A("ScrLk", "ScrLk", 16.5, 0, 1); A("Pause", "Pause", 17.5, 0, 1);
+            // numpad
+            A("NumLock", "Num", 19, 1.25, 1); A("Num/", "/", 20, 1.25, 1); A("Num*", "*", 21, 1.25, 1); A("Num-", "-", 22, 1.25, 1);
+            A("Num7", "7", 19, 2.25, 1); A("Num8", "8", 20, 2.25, 1); A("Num9", "9", 21, 2.25, 1); A("Num+", "+", 22, 2.25, 1, 2);
+            A("Num4", "4", 19, 3.25, 1); A("Num5", "5", 20, 3.25, 1); A("Num6", "6", 21, 3.25, 1);
+            A("Num1", "1", 19, 4.25, 1); A("Num2", "2", 20, 4.25, 1); A("Num3", "3", 21, 4.25, 1); A("NumEnter", "⏎", 22, 4.25, 1, 2);
+            A("Num0", "0", 19, 5.25, 2); A("Num.", ".", 21, 5.25, 1);
             return l.ToArray();
         }
 
@@ -221,7 +230,7 @@ namespace FrameX.Ui
             if (_s.Layout == "custom")
             {
                 var pick = new HashSet<string>(_s.Keys ?? new List<string>());
-                keys = FullBoard.Where(k => pick.Contains(k.id)).Select(k => new K(k.id, k.label, k.x, k.y, k.w)).ToArray();
+                keys = FullBoard.Where(k => pick.Contains(k.id)).Select(k => new K(k.id, k.label, k.x, k.y, k.w) { H = k.h }).ToArray();
             }
             else keys = _s.Layout == "compact" ? Keyboard.Where(k => CompactKeys.Contains(k.Id)).ToArray() : Keyboard;
             // วาดเฉพาะกรอบที่มีปุ่ม (ตัดที่ว่างรอบ ๆ ออก)
@@ -229,7 +238,7 @@ namespace FrameX.Ui
             double kbW = keys.Length > 0 ? keys.Max(k => k.X + k.W) - minX : 0, kbH = keys.Length > 0 ? keys.Max(k => k.Y + k.H) - minY : 0;
             _kb = new Canvas { Width = kbW * u, Height = kbH * u };
             foreach (var k in keys)
-                _kb.Children.Add(Key(k.Id, k.Label, (k.X - minX) * u, (k.Y - minY) * u, k.W * u - gap, k.H * u - gap, 6 * _s.Scale, (k.Label.Length > 3 ? 11 : 12.5) * _s.Scale, rim));
+                _kb.Children.Add(Key(k.Id, k.Label, (k.X - minX) * u, (k.Y - minY) * u, k.W * u - gap, k.H * u - gap, 6 * _s.Scale, (k.Label.Length > 4 ? 9.5 : k.Label.Length > 3 ? 11 : 12.5) * _s.Scale, rim));
 
             // เมาส์: ปุ่มซ้าย/ขวา, ลูกกลิ้ง (ขึ้น/กด/ลง), ตัวเมาส์, ปุ่มข้าง X2 (บน) / X1 (ล่าง)
             double mh = Math.Max(kbH, 3.75);
@@ -442,7 +451,7 @@ namespace FrameX.Ui
         public InputOverlayDialog(Window owner, InputOverlaySettings s, Action changed, Action arrange)
         {
             _s = s; _changed = changed; _arrange = arrange;
-            Dlg.Setup(this, owner, "แถบปุ่มกด", 640, 760);
+            Dlg.Setup(this, owner, "แถบปุ่มกด", 820, 800);
             var dp = new DockPanel { Margin = new Thickness(22, 4, 22, 20) };
             var head = Dlg.Header("แถบปุ่มกด (Input overlay)", "แสดงปุ่มคีย์บอร์ด + เมาส์มุมจอระหว่างเล่น ให้คลิปที่อัดเห็นปุ่มที่กด · ไม่เก็บ/ไม่ส่งปุ่มที่กดไปไหน แค่วาดบนจอ");
             DockPanel.SetDock(head, Dock.Top); dp.Children.Add(head);
@@ -488,14 +497,14 @@ namespace FrameX.Ui
         {
             const double u = 30;
             var on = Theme.Accent; var off = Solid(0x26, 0xFF, 0xFF, 0xFF);
-            var cv = new Canvas { Width = 18.5 * u, Height = 6.25 * u };
+            var cv = new Canvas { Width = 23 * u, Height = 6.25 * u };
             foreach (var k in InputOverlayWindow.FullBoard)
             {
                 string id = k.id;
-                var t = new TextBlock { Text = k.label, FontSize = k.label.Length > 3 ? 9.5 : 11, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                var t = new TextBlock { Text = k.label, FontSize = k.label.Length > 4 ? 8.5 : k.label.Length > 3 ? 9.5 : 11, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
                 var b = new Border
                 {
-                    Width = k.w * u - 3, Height = u - 3, CornerRadius = new CornerRadius(5), Child = t, Cursor = Cursors.Hand,
+                    Width = k.w * u - 3, Height = k.h * u - 3, CornerRadius = new CornerRadius(5), Child = t, Cursor = Cursors.Hand,
                     Background = _s.Keys.Contains(id) ? on : off, BorderBrush = Solid(0x40, 0xFF, 0xFF, 0xFF), BorderThickness = new Thickness(1),
                     ToolTip = id
                 };
