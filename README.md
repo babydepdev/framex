@@ -5,6 +5,20 @@
 โปรแกรมปรับแต่ง Windows 10/11 ให้ FiveM ได้ FPS สูงสุดและลดอาการกระตุก ทุกการเปลี่ยนแปลงถูก backup และกู้คืนได้
 เขียนใหม่เป็น **C# / WPF บน .NET Framework 4.8** เป็นไฟล์ `.exe` ไฟล์เดียว ไม่เรียก PowerShell เลย
 
+## ดาวน์โหลด / ติดตั้ง
+
+**[⬇ ดาวน์โหลด FrameX-Setup.exe (เวอร์ชันล่าสุด)](https://github.com/babydepdev/framex/releases/latest/download/FrameX-Setup.exe)** — เปิดแล้วกด ติดตั้ง (ต้องกด Yes ที่ UAC)
+
+ไฟล์ยังไม่ได้ลงนามดิจิทัล Windows จึงเตือนก่อนเปิด:
+
+- เบราว์เซอร์บอกว่าไฟล์ "ไม่ค่อยมีคนดาวน์โหลด" → ในรายการดาวน์โหลดกด **…** → **เก็บไว้ (Keep)**
+- หน้าจอสีน้ำเงิน **"Windows protected your PC"** → กด **More info** → **Run anyway**
+- **"Smart App Control blocked…"** (Windows 11) → Windows Security → App & browser control → Smart App Control → ปิด (ปิดแล้วเปิดคืนไม่ได้ถ้าไม่ลง Windows ใหม่)
+- ไฟล์หายเอง / แจ้งว่าเจอไวรัส → Windows Security → Virus & threat protection → Protection history → เลือกรายการ FrameX → **Allow / Restore**
+- ติดตั้งลง Program Files ต้องใช้บัญชี admin (เครื่องร้านเน็ตมักติดตั้งไม่ได้)
+
+ในหน้า Release โหลดแค่ `FrameX-Setup.exe` — `FRAME-X-Setup.exe` คือไฟล์เดียวกัน (ไว้ให้ตัวอัปเดตของ 2.0.0), `.sha256` = ค่าตรวจไฟล์
+
 ## เครื่องมือที่ใช้พัฒนา
 
 | เครื่องมือ | ใช้ทำอะไร |
