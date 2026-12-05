@@ -344,7 +344,8 @@ namespace FrameX.Ui
       <Setter.Value>
         <ControlTemplate TargetType='{x:Type TextBox}'>
           <Border x:Name='bd' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='1' CornerRadius='11'>
-            <ScrollViewer x:Name='PART_ContentHost' Margin='{TemplateBinding Padding}'/>
+            <!-- ไม่ใส่ Margin={TemplateBinding Padding}: WPF ใส่ Padding ให้ PART_ContentHost เองแล้ว (ใส่ซ้ำ = ระยะซ้ายเป็น 2 เท่า, caret ไม่ตรง placeholder) -->
+            <ScrollViewer x:Name='PART_ContentHost'/>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='bd' Property='BorderBrush' Value='{StaticResource Accent}'/></Trigger>

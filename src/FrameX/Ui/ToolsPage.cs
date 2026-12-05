@@ -50,7 +50,8 @@ namespace FrameX.Ui
             _search = new TextBox { Padding = new Thickness(34, 8, 10, 8) };
             AutomationProperties.SetName(_search, "ค้นหาเครื่องมือ");
             var glyph = Glass.Icon("", 13, Theme.Muted); glyph.HorizontalAlignment = HorizontalAlignment.Left; glyph.Margin = new Thickness(13, 0, 0, 0); glyph.IsHitTestVisible = false;
-            _hint = new TextBlock { Text = "ค้นหา เช่น FPS, crash, cache", Foreground = Theme.Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(35, 0, 0, 0), IsHitTestVisible = false };
+            // ตำแหน่งข้อความจริง = ขอบ 1 + Padding.Left + ระยะในของ WPF 2px → placeholder ต้องเริ่มตรงนั้นพอดี
+            _hint = new TextBlock { Text = "ค้นหา เช่น FPS, crash, cache", Foreground = Theme.Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(1 + _search.Padding.Left + 2, 0, 0, 0), IsHitTestVisible = false };
             box.Children.Add(_search); box.Children.Add(glyph); box.Children.Add(_hint);
             _search.TextChanged += (s, e) => { _hint.Visibility = _search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; Render(); };
             _search.KeyDown += (s, e) => { if (e.Key == Key.Escape && _search.Text.Length > 0) { _search.Text = ""; e.Handled = true; } };
