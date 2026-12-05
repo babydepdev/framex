@@ -655,15 +655,15 @@ namespace FrameX.Tweaks
             try
             {
                 var d = FrameX.Ui.InputOverlaySettings.FromJson(null);
-                if (d.Enabled || d.Layout != "full" || d.Corner != "BR" || d.Scale != 1.0 || !d.HideChat || d.Chroma || d.PressColor != FrameX.Ui.InputOverlaySettings.DefaultColor) fails.Add("InputOverlaySettings: ค่าเริ่มต้นผิด");
+                if (d.Enabled || d.Layout != "full" || d.Corner != "BR" || d.Scale != 1.0 || !d.HideChat || d.Chroma || d.PressColor != FrameX.Ui.InputOverlaySettings.DefaultColor || d.Always) fails.Add("InputOverlaySettings: ค่าเริ่มต้นผิด");
                 var bad = FrameX.Ui.InputOverlaySettings.FromJson(Json.Parse("{\"Enabled\":\"yes\",\"Layout\":\"huge\",\"Corner\":\"Custom\",\"Scale\":\"abc\",\"Opacity\":7,\"PressColor\":\"red\",\"HideChat\":false,\"X\":null}"));
                 if (!bad.Enabled || bad.Layout != "full" || bad.Corner != "BR" || bad.Scale != 1.0 || bad.Opacity != 1.0 || bad.PressColor != FrameX.Ui.InputOverlaySettings.DefaultColor || bad.HideChat)
                     fails.Add($"InputOverlaySettings ค่าเสีย: {bad.Layout} {bad.Corner} {bad.Scale} {bad.Opacity} {bad.PressColor} hide={bad.HideChat}");
-                var ok = FrameX.Ui.InputOverlaySettings.FromJson(Json.Parse("{\"Layout\":\"compact\",\"Corner\":\"Custom\",\"X\":100,\"Y\":50,\"Scale\":9,\"Opacity\":0,\"PressColor\":\"#3ba7ff\",\"Chroma\":true}"));
+                var ok = FrameX.Ui.InputOverlaySettings.FromJson(Json.Parse("{\"Layout\":\"compact\",\"Corner\":\"Custom\",\"X\":100,\"Y\":50,\"Scale\":9,\"Opacity\":0,\"PressColor\":\"#3ba7ff\",\"Chroma\":true,\"Always\":1}"));
                 if (ok.Layout != "compact" || ok.Corner != "Custom" || ok.X != 100 || ok.Y != 50 || ok.Scale != 2.0 || ok.Opacity != 0.2 || ok.PressColor != "#3BA7FF" || !ok.Chroma || !ok.HideChat)
                     fails.Add($"InputOverlaySettings: {ok.Layout} {ok.Corner} {ok.X},{ok.Y} {ok.Scale} {ok.Opacity} {ok.PressColor}");
                 var rt = FrameX.Ui.InputOverlaySettings.FromJson(ok.ToJson());
-                if (rt.Corner != "Custom" || rt.X != 100 || rt.Layout != "compact" || rt.PressColor != "#3BA7FF") fails.Add("InputOverlaySettings: บันทึกแล้วอ่านกลับไม่ตรง");
+                if (rt.Corner != "Custom" || rt.X != 100 || rt.Layout != "compact" || rt.PressColor != "#3BA7FF" || !rt.Always) fails.Add("InputOverlaySettings: บันทึกแล้วอ่านกลับไม่ตรง");
             }
             catch (Exception e) { fails.Add("InputOverlaySettings: " + e.Message); }
             return fails;

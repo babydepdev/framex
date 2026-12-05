@@ -28,6 +28,7 @@ namespace FrameX.Ui
         public string PressColor = DefaultColor;
         public bool Chroma;                     // พื้นเขียวทึบสำหรับ chroma key ใน OBS
         public bool HideChat = true;            // กด T แล้วไม่แสดงปุ่มจนกว่าจะ Enter/Esc
+        public bool Always;                     // แสดงตลอดเวลา ไม่ต้องเปิด FiveM / ไม่ต้องให้เกมอยู่หน้าสุด
 
         public const string DefaultColor = "#FF3B3B";
         public static readonly string[] Corners = { "TL", "TR", "BL", "BR", "Custom" };
@@ -49,6 +50,7 @@ namespace FrameX.Ui
             s.PressColor = Regex.IsMatch(col, "^#[0-9A-Fa-f]{6}$") ? col.ToUpperInvariant() : DefaultColor;
             s.Chroma = P.ToBool(o["Chroma"]);
             s.HideChat = !o.Contains("HideChat") || o["HideChat"] == null || P.ToBool(o["HideChat"]);
+            s.Always = P.ToBool(o["Always"]);
             return s;
         }
 
@@ -57,7 +59,7 @@ namespace FrameX.Ui
             var o = new JObj
             {
                 ["Enabled"] = Enabled, ["Layout"] = Layout, ["Corner"] = Corner, ["Scale"] = Scale, ["Opacity"] = Opacity,
-                ["PressColor"] = PressColor, ["Chroma"] = Chroma, ["HideChat"] = HideChat
+                ["PressColor"] = PressColor, ["Chroma"] = Chroma, ["HideChat"] = HideChat, ["Always"] = Always
             };
             if (!double.IsNaN(X) && !double.IsNaN(Y)) { o["X"] = Math.Round(X); o["Y"] = Math.Round(Y); }
             return o;
@@ -251,9 +253,11 @@ namespace FrameX.Ui
         {
             if (!_shown || _arranging) return;
             // เช็กหน้าต่างหน้าสุดทุกครั้ง: ปุ่มที่กดในแอปอื่น (browser / Discord) ไม่แสดงและไม่ถูกนับ
-            if (!IsGameForeground(GetForegroundWindow())) { _fgGame = false; Refresh(); return; }
+            // (ยกเว้นผู้ใช้เลือก "แสดงตลอดเวลา" — ซ่อนตอนพิมพ์แชทยังนับเฉพาะตอนอยู่ในเกม)
+            bool inGame = IsGameForeground(GetForegroundWindow());
+            if (!inGame && !_s.Always) { _fgGame = false; Refresh(); return; }
             bool mouse = key == "MLeft" || key == "MRight" || key == "MMid" || key == "X1" || key == "X2" || key == "WheelUp" || key == "WheelDown";
-            if (!mouse)
+            if (!mouse && inGame)
             {
                 _gate.Enabled = _s.HideChat;
                 bool was = _gate.Hidden;
@@ -309,7 +313,7 @@ namespace FrameX.Ui
 
         private void Refresh()
         {
-            bool show = _arranging || (_gamePids.Count > 0 && _fgGame);
+            bool show = _arranging || _s.Always || (_gamePids.Count > 0 && _fgGame);
             if (!show && _shown) { ClearAll(); }
             _shown = show;
             Opacity = !show ? 0 : _s.Chroma || _arranging ? 1 : _s.Opacity;
@@ -418,6 +422,7 @@ namespace FrameX.Ui
             sp.Children.Add(Seg("ขนาด", Fmt(s.Scale), v => s.Scale = double.Parse(v, CultureInfo.InvariantCulture), ("0.8", "เล็ก"), ("1", "กลาง"), ("1.25", "ใหญ่"), ("1.5", "ใหญ่มาก")));
             sp.Children.Add(Seg("ความทึบ", Fmt(s.Opacity), v => s.Opacity = double.Parse(v, CultureInfo.InvariantCulture), ("0.4", "40%"), ("0.6", "60%"), ("0.85", "85%"), ("1", "100%")));
             sp.Children.Add(Seg("สีตอนกด", s.PressColor, v => s.PressColor = v, ("#FF3B3B", "แดง"), ("#3BA7FF", "ฟ้า"), ("#3BE37C", "เขียว"), ("#FFD45C", "เหลือง"), ("#FFFFFF", "ขาว")));
+            sp.Children.Add(Check("แสดงตลอดเวลา", "ขึ้นบนจอตลอดแม้ไม่ได้เปิด FiveM หรือสลับไปแอปอื่น — ปุ่มที่พิมพ์ในแอปอื่น (เช่น รหัสผ่าน / แชท Discord) จะเห็นบนจอด้วย ระวังตอนสตรีมหรืออัดทั้งจอ", s.Always, v => s.Always = v));
             sp.Children.Add(Check("ซ่อนตอนพิมพ์แชท", "กด T (เปิดแชท) แล้วหยุดแสดงปุ่มคีย์บอร์ด จนกว่าจะกด Enter หรือ Esc — เมาส์ยังแสดง", s.HideChat, v => s.HideChat = v));
             sp.Children.Add(Check("พื้นเขียวสำหรับ OBS (chroma key)", "พื้นหลังเขียวทึบ ใช้กับ Window Capture + Chroma Key ใน OBS — ระหว่างเล่นจะเห็นกล่องเขียวบนจอด้วย", s.Chroma, v => s.Chroma = v));
 
