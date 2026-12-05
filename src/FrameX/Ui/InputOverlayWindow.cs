@@ -23,6 +23,7 @@ namespace FrameX.Ui
         public string Layout = "full";          // full = ฝั่งซ้ายเต็ม · compact = ย่อสำหรับ FiveM · custom = เลือกปุ่มเอง
         public List<string> Keys = new List<string>(InputOverlayWindow.CompactKeys);   // ปุ่มที่เลือกเอง (Layout = custom)
         public bool ShowMouse = true;
+        public bool ShowBg = true;              // กรอบพื้นหลังสีเข้มรอบปุ่ม (ปิด = เหลือแต่ปุ่มลอย ๆ)
         public string Corner = "BR";            // TL / TR / BL / BR / Custom
         public double X = double.NaN, Y = double.NaN;   // ตำแหน่งที่ลากเอง (DIP) ใช้เมื่อ Corner = Custom
         public double Scale = 1.0;
@@ -46,6 +47,7 @@ namespace FrameX.Ui
             if (o["Keys"] is List<object> ks)
                 s.Keys = ks.Select(k => Convert.ToString(k, CultureInfo.InvariantCulture)).Where(InputOverlayWindow.IsKnownKey).Distinct().ToList();
             s.ShowMouse = !o.Contains("ShowMouse") || o["ShowMouse"] == null || P.ToBool(o["ShowMouse"]);
+            s.ShowBg = !o.Contains("ShowBg") || o["ShowBg"] == null || P.ToBool(o["ShowBg"]);
             string c = o.Str("Corner");
             s.Corner = Corners.Contains(c) ? c : "BR";
             s.X = Json.Num(o["X"], double.NaN); s.Y = Json.Num(o["Y"], double.NaN);
@@ -66,7 +68,7 @@ namespace FrameX.Ui
             {
                 ["Enabled"] = Enabled, ["Layout"] = Layout, ["Corner"] = Corner, ["Scale"] = Scale, ["Opacity"] = Opacity,
                 ["PressColor"] = PressColor, ["Chroma"] = Chroma, ["HideChat"] = HideChat, ["Always"] = Always,
-                ["Keys"] = Keys.Cast<object>().ToList(), ["ShowMouse"] = ShowMouse
+                ["Keys"] = Keys.Cast<object>().ToList(), ["ShowMouse"] = ShowMouse, ["ShowBg"] = ShowBg
             };
             if (!double.IsNaN(X) && !double.IsNaN(Y)) { o["X"] = Math.Round(X); o["Y"] = Math.Round(Y); }
             return o;
@@ -222,7 +224,7 @@ namespace FrameX.Ui
             double lum = 0.299 * pc.R + 0.587 * pc.G + 0.114 * pc.B;
             _pressText = lum > 160 ? Solid(0xFF, 0x10, 0x10, 0x14) : Brushes.White;
             // พื้นเขียว chroma: ปุ่มต้องทึบ ไม่งั้นสีเขียวทะลุปุ่มแล้ว key ออกไม่สะอาด
-            _idle = _s.Chroma ? Solid(0xFF, 0x22, 0x24, 0x2C) : Solid(0x66, 0x20, 0x22, 0x2A);
+            _idle = _s.Chroma ? Solid(0xFF, 0x22, 0x24, 0x2C) : _s.ShowBg ? Solid(0x66, 0x20, 0x22, 0x2A) : Solid(0xA0, 0x1A, 0x1C, 0x22);   // ไม่มีพื้นหลัง: ปุ่มทึบขึ้นให้มองเห็นบนฉากเกม
             _idleText = Solid(0xE6, 0xFF, 0xFF, 0xFF);
             var rim = _s.Chroma ? Solid(0xFF, 0x44, 0x46, 0x50) : Solid(0x40, 0xFF, 0xFF, 0xFF);
 
@@ -260,8 +262,9 @@ namespace FrameX.Ui
             _panel = new Border
             {
                 Child = row, CornerRadius = new CornerRadius(_s.Chroma ? 0 : 12 * _s.Scale), Padding = new Thickness(9 * _s.Scale, 9 * _s.Scale, 9 * _s.Scale, 6 * _s.Scale),
-                Background = _s.Chroma ? Solid(0xFF, 0x00, 0xFF, 0x00) : Solid(0x80, 0x10, 0x12, 0x18),
-                BorderBrush = _s.Chroma ? null : Solid(0x30, 0xFF, 0xFF, 0xFF), BorderThickness = new Thickness(_s.Chroma ? 0 : 1)
+                // พื้นเขียว chroma ต้องมีเสมอ (ใช้ key ใน OBS) · ปิดพื้นหลัง = โปร่งใส ไม่มีกรอบ
+                Background = _s.Chroma ? Solid(0xFF, 0x00, 0xFF, 0x00) : _s.ShowBg ? Solid(0x80, 0x10, 0x12, 0x18) : Brushes.Transparent,
+                BorderBrush = _s.Chroma || !_s.ShowBg ? null : Solid(0x30, 0xFF, 0xFF, 0xFF), BorderThickness = new Thickness(_s.Chroma || !_s.ShowBg ? 0 : 1)
             };
             _root = new Grid();
             _root.Children.Add(_panel);
@@ -466,6 +469,7 @@ namespace FrameX.Ui
                 ("full", "ฝั่งซ้ายเต็ม"), ("compact", "ย่อสำหรับ FiveM"), ("custom", "เลือกปุ่มเอง")));
             sp.Children.Add(Hint("ย่อ = W A S D · Shift · Ctrl · Space · E F G X R · 1–5"));
             sp.Children.Add(picker);
+            sp.Children.Add(Check("พื้นหลัง", "กรอบสีเข้มรอบปุ่ม — ปิดแล้วเหลือแต่ปุ่มลอยบนจอ (โหมดพื้นเขียว OBS ยังมีพื้นเขียวเสมอ)", s.ShowBg, v => s.ShowBg = v));
             sp.Children.Add(Check("แสดงเมาส์", "ปุ่มซ้าย / ขวา / กลาง, ลูกกลิ้ง และปุ่มข้าง 4 / 5", s.ShowMouse, v => s.ShowMouse = v));
             var pos = Seg("ตำแหน่ง", s.Corner, v => s.Corner = v, ("TL", "ซ้ายบน"), ("TR", "ขวาบน"), ("BL", "ซ้ายล่าง"), ("BR", "ขวาล่าง"));
             var drag = new Button { Content = "ลากจัดตำแหน่งเอง…", Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, FontSize = 12.5 };
