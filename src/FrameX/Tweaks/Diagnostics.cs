@@ -503,6 +503,7 @@ namespace FrameX.Tweaks
                 if (Catalog.All.Count(t => Engine.Enabled(old, t.Id)) != want) fails.Add("Share: โค้ดเดิม 5MO1- นำเข้าไม่ได้");
             }
             catch (Exception e) { fails.Add("Share: " + e.Message); }
+            CrosshairSelfTest.Run(fails);   // crosshair: ค่าเสีย / โค้ดแชร์ / โค้ด Valorant
 
             // ตัวคำนวณ FPS: 990 เฟรม 10 ms + 10 เฟรม 50 ms -> avg ≈ 92.6 FPS, 1% low = 20 FPS
             using (var fm = new FrameMeter("selftest"))
