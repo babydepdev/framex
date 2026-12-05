@@ -98,7 +98,7 @@ namespace FrameX.Ui
                 l.Children.Add(new TextBlock { Text = "ย้อนทุกอย่างกลับเป็นค่าก่อนใช้ FrameX", FontSize = 15, FontWeight = FontWeights.SemiBold });
                 l.Children.Add(new TextBlock
                 {
-                    Text = ids.Count == 0 ? "ยังไม่มีอะไรให้ย้อน — FrameX ยังไม่เคยแก้เครื่องนี้" : $"{ids.Count} รายการที่ FrameX เคยแก้ จะกลับเป็นค่าแรกก่อนโปรแกรมแตะ (ไฟล์ตั้งค่าเกมจะกลับเป็นสำเนาแรก) · แนะนำให้รีสตาร์ทเครื่องหลังย้อน",
+                    Text = ids.Count == 0 ? "ยังไม่มีอะไรให้ย้อน — FrameX ยังไม่เคยแก้เครื่องนี้" : $"{ids.Count} รายการที่ FrameX เคยแก้ จะกลับเป็นค่าแรกก่อนโปรแกรมแตะ (ไฟล์ตั้งค่าเกมจะกลับเป็นสำเนาแรก) · แนะนำให้รีสตาร์ตเครื่องหลังย้อน",
                     Foreground = Theme.Muted, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0)
                 });
                 var b = new Button { Content = "ย้อนทั้งหมด", Style = (Style)Theme.Dict["AccentButton"], IsEnabled = ids.Count > 0, MinWidth = 120 };
@@ -167,13 +167,13 @@ namespace FrameX.Ui
 
         private void RevertAll(List<string> ids)
         {
-            if (ThaiBox.Show(this, $"ย้อน {ids.Count} รายการกลับเป็นค่าก่อนใช้ FrameX?\n\n{string.Join("\n", ids.Take(15).Select(x => "• " + TweakName(x)))}{(ids.Count > 15 ? $"\n… และอีก {ids.Count - 15}" : "")}\n\nแนะนำให้รีสตาร์ทเครื่องหลังย้อน",
+            if (ThaiBox.Show(this, $"ย้อน {ids.Count} รายการกลับเป็นค่าก่อนใช้ FrameX?\n\n{string.Join("\n", ids.Take(15).Select(x => "• " + TweakName(x)))}{(ids.Count > 15 ? $"\n… และอีก {ids.Count - 15}" : "")}\n\nแนะนำให้รีสตาร์ตเครื่องหลังย้อน",
                     Fmo.Brand, MessageBoxButton.YesNo, MessageBoxImage.Warning, "ย้อนทั้งหมด", "ยกเลิก") != MessageBoxResult.Yes) return;
             Start("กำลังย้อนทั้งหมด…", () =>
             {
                 int fail = 0;
                 foreach (var id in ids) { try { if (!Backup.RevertTweak(id)) fail++; } catch (Exception e) { fail++; Fmo.Log($"ย้อน {id} ไม่ได้: {Engine.Unwrap(e).Message}", LogLevel.ERR); } }
-                Fmo.Log(fail == 0 ? "ย้อนทั้งหมดเสร็จแล้ว — แนะนำให้รีสตาร์ทเครื่อง" : $"ย้อนเสร็จ แต่มี {fail} รายการที่ไม่สำเร็จ (ดูรายละเอียดด้านบน)", fail == 0 ? LogLevel.OK : LogLevel.WARN);
+                Fmo.Log(fail == 0 ? "ย้อนทั้งหมดเสร็จแล้ว — แนะนำให้รีสตาร์ตเครื่อง" : $"ย้อนเสร็จ แต่มี {fail} รายการที่ไม่สำเร็จ (ดูรายละเอียดด้านบน)", fail == 0 ? LogLevel.OK : LogLevel.WARN);
             });
         }
 

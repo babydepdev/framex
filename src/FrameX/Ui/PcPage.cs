@@ -45,7 +45,7 @@ namespace FrameX.Ui
             copy.Click += (s, e) =>
             {
                 if (_data == null) return;
-                try { Clipboard.SetText(SysInfo.Text(_data)); Fmo.Log("คัดลอกสเปกเครื่องแล้ว — วางในกลุ่ม/ฟอรั่มได้เลย (Ctrl+V)", LogLevel.OK); copy.Content = "คัดลอกแล้ว ✓"; }
+                try { Clipboard.SetText(SysInfo.Text(_data)); Fmo.Log("คัดลอกสเปกเครื่องแล้ว — วางในกลุ่ม/ฟอรัมได้เลย (Ctrl+V)", LogLevel.OK); copy.Content = "คัดลอกแล้ว ✓"; }
                 catch (Exception ex) { Fmo.Log("คัดลอกไม่ได้: " + ex.Message, LogLevel.ERR); }
             };
             DockPanel.SetDock(refresh, Dock.Right); DockPanel.SetDock(copy, Dock.Right);

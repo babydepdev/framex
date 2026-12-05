@@ -9,7 +9,7 @@ namespace FrameX.Core
 {
     /// <summary>
     /// ลบ/ย้ายไฟล์ในโฟลเดอร์ที่ผู้ใช้ธรรมดาเขียนได้ (FiveM, Temp) อย่างปลอดภัยขณะรันเป็น admin
-    /// ปัญหา: ถ้าเช็ค path เป็นข้อความแล้วค่อยลบ โปรแกรมอื่นสลับโฟลเดอร์เป็น junction ระหว่างนั้นได้ -> admin ลบ/วางไฟล์ผิดที่
+    /// ปัญหา: ถ้าเช็ก path เป็นข้อความแล้วค่อยลบ โปรแกรมอื่นสลับโฟลเดอร์เป็น junction ระหว่างนั้นได้ -> admin ลบ/วางไฟล์ผิดที่
     /// วิธีกัน:
     ///  1) เปิด handle ของโฟลเดอร์แบบไม่ตาม link (OPEN_REPARSE_POINT) และไม่แชร์สิทธิ์ลบ = ห้ามใครเปลี่ยนชื่อ/แทนที่
     ///     (NTFS ไม่ยอมเปลี่ยนชื่อโฟลเดอร์แม่ที่มีของข้างในเปิดค้าง -> ทั้งสายถูกตรึง)
@@ -82,7 +82,7 @@ namespace FrameX.Core
         private static bool Under(string p, string dir) =>
             !string.IsNullOrEmpty(dir) && (p.Equals(dir, StringComparison.OrdinalIgnoreCase) || p.StartsWith(dir + "\\", StringComparison.OrdinalIgnoreCase));
 
-        /// <summary>path จริงตรงกับที่ตั้งใจ หรือ (กรณีผู้ใช้ย้าย FiveM ไปไดรฟ์อื่นด้วย junction เอง) ชี้ไปในโปรไฟล์ของผู้ใช้เอง</summary>
+        /// <summary>path จริงตรงกับที่ตั้งใจ หรือ (กรณีผู้ใช้ย้าย FiveM ไปไดรฟ์อื่นด้วย junction เอง) ชี้ไปในโพรไฟล์ของผู้ใช้เอง</summary>
         private static void CheckFinal(SafeFileHandle h, string nominal)
         {
             string real = FinalPath(h);

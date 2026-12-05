@@ -345,7 +345,7 @@ namespace FrameX.Tweaks
         }
 
         // ================================================================ A/B test ทีละ tweak
-        /// <summary>tweak ที่มีผลทันทีกับเกมที่กำลังเปิดอยู่ (ไม่ต้องรีสตาร์ท/เปิดเกมใหม่) และย้อนกลับได้</summary>
+        /// <summary>tweak ที่มีผลทันทีกับเกมที่กำลังเปิดอยู่ (ไม่ต้องรีสตาร์ต/เปิดเกมใหม่) และย้อนกลับได้</summary>
         public static readonly string[] AbTweaks = { "power.plan", "game.prioritysep", "game.gamemode", "fivem.defender", "sys.visual", "sys.notifications", "booster.live" };
 
         public sealed class AbResult
@@ -359,7 +359,7 @@ namespace FrameX.Tweaks
         public static AbResult AbTest(string id, int rounds, int seconds, Func<string, bool> confirm, Func<bool> cancel = null)
         {
             var t = Engine.Get(id) ?? throw new FmoException("ไม่รู้จัก tweak: " + id);
-            if (!AbTweaks.Contains(id)) throw new FmoException($"'{id}' ทดสอบ A/B ขณะเล่นไม่ได้ (ต้องรีสตาร์ท/เปิดเกมใหม่ถึงมีผล) — รองรับ: {string.Join(", ", AbTweaks)}");
+            if (!AbTweaks.Contains(id)) throw new FmoException($"'{id}' ทดสอบ A/B ขณะเล่นไม่ได้ (ต้องรีสตาร์ต/เปิดเกมใหม่ถึงมีผล) — รองรับ: {string.Join(", ", AbTweaks)}");
             if (!t.Supported(Fmo.Win)) throw new FmoException("tweak นี้ไม่รองรับ Windows เครื่องนี้");
             rounds = Math.Max(2, Math.Min(6, rounds));
             string pm = Tools.EnsurePresentMon(confirm);

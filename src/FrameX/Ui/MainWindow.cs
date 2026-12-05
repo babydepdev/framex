@@ -604,7 +604,7 @@ namespace FrameX.Ui
                 Background = new SolidColorBrush(bg ?? Color.FromArgb(0x1C, 255, 255, 255)), Child = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeights.Normal, Foreground = fg }
             };
             var chips = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            if (r.T.Reboot) chips.Children.Add(Chip("รีสตาร์ท", Theme.Muted));
+            if (r.T.Reboot) chips.Children.Add(Chip("รีสตาร์ต", Theme.Muted));
             if (r.T.OS != "All") chips.Children.Add(Chip("Win" + r.T.OS, Theme.Info));
             var nameRow = new StackPanel { Orientation = Orientation.Horizontal };
             nameRow.Children.Add(nameLine); nameRow.Children.Add(chips);
@@ -988,7 +988,7 @@ namespace FrameX.Ui
             double w = (_stBar.Parent as FrameworkElement)?.ActualWidth ?? 0;
             Anim.Width(_stBar, supported == 0 || w <= 0 ? 0 : w * applied / supported);
             Anim.Count(_stSel, pend.Count, v => v.ToString(CultureInfo.InvariantCulture), 400);
-            _stSelSub.Text = pend.Count == 0 ? (_rows.Any(r => r.En && !r.Booster) ? "ทุกรายการที่ติ๊กใช้กับเครื่องแล้ว" : "ยังไม่ได้ติ๊กรายการ") : $"ความเสี่ยงสูง {high} · ต้องรีสตาร์ท {reboot}";
+            _stSelSub.Text = pend.Count == 0 ? (_rows.Any(r => r.En && !r.Booster) ? "ทุกรายการที่ติ๊กใช้กับเครื่องแล้ว" : "ยังไม่ได้ติ๊กรายการ") : $"ความเสี่ยงสูง {high} · ต้องรีสตาร์ต {reboot}";
             _stSelSub.Foreground = high > 0 ? Theme.High : Theme.Muted;
             _stPreset.Text = PresetName(_preset);
             bool dry = _dry != null && _dry.IsChecked == true;
@@ -1085,7 +1085,7 @@ namespace FrameX.Ui
             var meta = new TextBlock { Margin = new Thickness(0, 4, 0, 12), FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
             meta.Inlines.Add(new Run(r.T.Id + "  ·  ") { Foreground = Theme.Muted });
             meta.Inlines.Add(new Run("ความเสี่ยง" + RiskTh(r.T.Risk)) { Foreground = Theme.Risk(r.T.Risk) });
-            meta.Inlines.Add(new Run((r.T.Reboot ? "  ·  ต้องรีสตาร์ท" : "") + (r.T.OS != "All" ? "  ·  เฉพาะ Windows " + r.T.OS : "") + (r.T.Supported(Fmo.Win) ? "" : "  ·  ไม่รองรับเครื่องนี้")) { Foreground = Theme.Muted });
+            meta.Inlines.Add(new Run((r.T.Reboot ? "  ·  ต้องรีสตาร์ต" : "") + (r.T.OS != "All" ? "  ·  เฉพาะ Windows " + r.T.OS : "") + (r.T.Supported(Fmo.Win) ? "" : "  ·  ไม่รองรับเครื่องนี้")) { Foreground = Theme.Muted });
             _detail.Children.Add(meta);
             // สถานะในเครื่อง + สิ่งที่สวิตช์/ติ๊กทำ
             var st = new TextBlock { FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) };
@@ -1282,7 +1282,7 @@ namespace FrameX.Ui
             {
                 string msg = $"ใช้ {sel.Count} รายการที่ติ๊กไว้กับเครื่องนี้?" +
                              (high.Count > 0 ? "\n\nความเสี่ยงสูง — ลดความปลอดภัยของระบบ:\n" + string.Join("\n", high.Select(h => "• " + h.T.Name)) : "") +
-                             (reboot > 0 ? $"\n\n{reboot} รายการต้องรีสตาร์ทเครื่องถึงจะมีผลเต็มที่" : "") +
+                             (reboot > 0 ? $"\n\n{reboot} รายการต้องรีสตาร์ตเครื่องถึงจะมีผลเต็มที่" : "") +
                              "\n\n" + (rp ? "สร้าง Restore Point ก่อน · " : "") + "ทุกการเปลี่ยนมี backup — ย้อนได้ที่ปุ่ม กู้คืน · กด หยุด ระหว่างทำได้";
                 if (!Confirm(msg, $"ใช้ {sel.Count} รายการ", icon: high.Count > 0 ? MessageBoxImage.Warning : MessageBoxImage.Question)) return;
             }
@@ -1291,14 +1291,14 @@ namespace FrameX.Ui
             Engine.ApplyResult res = null;
             RunBusy(dry ? "กำลังจำลอง..." : "กำลังใช้ชุด...", () => res = Engine.ApplyConfig(cfg, dry, !rp, () => _cancel, (i, n, name) => Progress($"{i}/{n} — {name}", (i - 1) / (double)Math.Max(1, n))), () =>
             {
-                if (!dry) SaveLast();   // ปรับจริงแล้ว -> จำไว้ (กรณีรีสตาร์ทเครื่องโดยไม่ได้ปิดโปรแกรม)
+                if (!dry) SaveLast();   // ปรับจริงแล้ว -> จำไว้ (กรณีรีสตาร์ตเครื่องโดยไม่ได้ปิดโปรแกรม)
                 if (res != null)
                 {
                     int ok = res.Results.Count(x => (string)x.Value == "OK"), part = res.Results.Count(x => (string)x.Value == "Partial"), fail = res.Results.Count(x => (string)x.Value == "Failed"), skip = res.Results.Count(x => (string)x.Value == "Skipped");
                     string sum = dry ? $"จำลอง {res.Results.Count} รายการแล้ว — ดูสิ่งที่จะเปลี่ยนในแท็บ บันทึก" : $"ใช้แล้ว {ok + part} รายการ" + (fail > 0 ? $" · ไม่สำเร็จ {fail}" : "") + (skip > 0 ? $" · ข้าม {skip}" : "");
                     Notify(sum, fail > 0 ? LogLevel.WARN : LogLevel.OK, fail + skip > 0 || dry ? "ดูบันทึก" : null, ShowLog, 8, log: false);
                 }
-                if (res != null && res.NeedReboot && !dry) ThaiBox.Show(this, "เสร็จแล้ว — บางรายการต้องรีสตาร์ทเครื่องเพื่อให้มีผลเต็มที่", Fmo.Brand, MessageBoxButton.OK, MessageBoxImage.Information);
+                if (res != null && res.NeedReboot && !dry) ThaiBox.Show(this, "เสร็จแล้ว — บางรายการต้องรีสตาร์ตเครื่องเพื่อให้มีผลเต็มที่", Fmo.Brand, MessageBoxButton.OK, MessageBoxImage.Information);
                 if (!dry) Dispatcher.BeginInvoke(new Action(CheckStatus), DispatcherPriority.Background);
             }, cancellable: true);
         }
@@ -1351,7 +1351,7 @@ namespace FrameX.Ui
                 if (on && ok)
                 {
                     string done = r.OneShot ? $"ทำ '{r.T.Name}' แล้ว" : $"ใช้ '{r.T.Name}' แล้ว" + (result == "Partial" ? " (บางส่วน)" : "");
-                    if (r.T.Reboot) done += " — รีสตาร์ทเครื่องเพื่อให้มีผลเต็มที่";
+                    if (r.T.Reboot) done += " — รีสตาร์ตเครื่องเพื่อให้มีผลเต็มที่";
                     Notify(done, r.T.Reboot || result == "Partial" ? LogLevel.WARN : LogLevel.OK, r.HasSwitch ? "ย้อน" : null, () => Guard(() => RunRow(r, false, false, false)), 8, log: false);
                 }
                 else if (!on && ok) Notify($"ย้อน '{r.T.Name}' กลับเป็นค่าเดิมแล้ว", LogLevel.OK, "ใช้อีกครั้ง", () => Guard(() => ToggleRow(r, true)), 8, log: false);
@@ -1747,7 +1747,7 @@ namespace FrameX.Ui
                     if (row == null) return;
                     // ยืนยันครั้งเดียว (รวมคำเตือนความเสี่ยงสูงไว้ในกล่องเดียวกัน)
                     if (!Confirm($"ใช้ '{row.T.Name}' กับเครื่องนี้?" + (row.T.Risk == "High" ? "\n\nความเสี่ยงสูง — ลดความปลอดภัยของระบบ" : "") +
-                                 $"\n\nค่าเดิมถูก backup — ย้อนได้ด้วยการปิดสวิตช์ของรายการนี้{(row.T.Reboot ? "\n(ต้องรีสตาร์ทเครื่องถึงมีผลเต็มที่)" : "")}", "ใช้เลย", icon: row.T.Risk == "High" ? MessageBoxImage.Warning : MessageBoxImage.Question)) return;
+                                 $"\n\nค่าเดิมถูก backup — ย้อนได้ด้วยการปิดสวิตช์ของรายการนี้{(row.T.Reboot ? "\n(ต้องรีสตาร์ตเครื่องถึงมีผลเต็มที่)" : "")}", "ใช้เลย", icon: row.T.Risk == "High" ? MessageBoxImage.Warning : MessageBoxImage.Question)) return;
                     var p = row.P.Clone();
                     RunBusy("กำลังใช้: " + row.T.Name, () => Engine.RunSingle(row.T.Id, p, false), () => { Notify($"ใช้ '{row.T.Name}' แล้ว", LogLevel.OK, log: false); Dispatcher.BeginInvoke(new Action(CheckStatus), DispatcherPriority.Background); recheckAfter(); });
                     return;

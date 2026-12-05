@@ -298,7 +298,7 @@ namespace FrameX.Tweaks
             {
                 Id = "game.mpo", Category = "Gpu", Risk = "Medium", Reboot = true,
                 Name = "ปิด Multiplane Overlay (MPO)",
-                Desc = "แก้อาการจอกระพริบ/stutter/จอดำแวบ ตอน Alt+Tab หรือเปิด Discord/Browser ทับเกม (พบบ่อยกับ NVIDIA และจอหลายตัว) — ถ้าไม่มีอาการไม่จำเป็นต้องเปิด\nOverlayTestMode=5 (ค่าที่ NVIDIA แนะนำ) — ⚠ Windows 11 24H2 ขึ้นไปมีรายงานว่าไม่อ่านค่านี้แล้ว ตรวจผลด้วย dxdiag > Display > MPO",
+                Desc = "แก้อาการจอกะพริบ/stutter/จอดำแวบ ตอน Alt+Tab หรือเปิด Discord/Browser ทับเกม (พบบ่อยกับ NVIDIA และจอหลายตัว) — ถ้าไม่มีอาการไม่จำเป็นต้องเปิด\nOverlayTestMode=5 (ค่าที่ NVIDIA แนะนำ) — ⚠ Windows 11 24H2 ขึ้นไปมีรายงานว่าไม่อ่านค่านี้แล้ว ตรวจผลด้วย dxdiag > Display > MPO",
                 Registry = p => new[] { D("HKLM\\SOFTWARE\\Microsoft\\Windows\\Dwm", "OverlayTestMode", 5) }
             });
 
@@ -413,7 +413,7 @@ namespace FrameX.Tweaks
             c.Add(new Tweak
             {
                 Id = "fivem.defender", Category = "FiveM", Risk = "Medium",
-                Name = "Windows Defender: ยกเว้นการสแกนโฟลเดอร์/โปรเซส FiveM",
+                Name = "Windows Defender: ยกเว้นการสแกนโฟลเดอร์/โพรเซส FiveM",
                 Desc = "Defender สแกนไฟล์ cache/stream นับหมื่นไฟล์ตอนเข้าเซิร์ฟและตอนขับรถเข้าพื้นที่ใหม่ ทำให้โหลดช้าและ stutter\nเพิ่ม exclusion โฟลเดอร์ FiveM และ process ของเกมแบบ path เต็ม (ไม่ยกเว้นไฟล์ชื่อเดียวกันที่อื่น) — ใส่ path เพิ่มได้ใน ExtraPaths\n⚠ ไฟล์ในโฟลเดอร์นี้จะไม่ถูกสแกน — ดาวน์โหลด mod/menu จากแหล่งไม่น่าเชื่อถือจะเสี่ยงขึ้น",
                 Params = new JObj { ["IncludeFiveMFolder"] = true, ["IncludeProcesses"] = true, ["ExtraPaths"] = new List<object>() },
                 Apply = p =>
@@ -554,12 +554,12 @@ namespace FrameX.Tweaks
             {
                 Id = "net.flushdns", Category = "Network", Risk = "Low",
                 Name = "Flush DNS / Reset Winsock (เลือกได้)",
-                Desc = "ล้าง DNS cache แก้ปัญหาเข้าเซิร์ฟไม่ได้/โหลด resource ค้าง\nResetWinsock=true จะรีเซ็ต Winsock (ต้องรีสตาร์ท, ใช้เมื่อเน็ตมีปัญหาเท่านั้น — ย้อนกลับไม่ได้)",
+                Desc = "ล้าง DNS cache แก้ปัญหาเข้าเซิร์ฟไม่ได้/โหลด resource ค้าง\nResetWinsock=true จะรีเซ็ต Winsock (ต้องรีสตาร์ต, ใช้เมื่อเน็ตมีปัญหาเท่านั้น — ย้อนกลับไม่ได้)",
                 Params = new JObj { ["ResetWinsock"] = false },
                 Apply = p =>
                 {
                     Native.Do("ipconfig.exe", "/flushdns");
-                    if (p.Bool("ResetWinsock")) { Native.Do("netsh.exe", "winsock", "reset"); Fmo.Log("  Winsock reset แล้ว — กรุณารีสตาร์ท", LogLevel.WARN); }
+                    if (p.Bool("ResetWinsock")) { Native.Do("netsh.exe", "winsock", "reset"); Fmo.Log("  Winsock reset แล้ว — กรุณารีสตาร์ต", LogLevel.WARN); }
                 }
             });
 
@@ -571,7 +571,7 @@ namespace FrameX.Tweaks
                        "- *EEE, EnableGreenEthernet, GigaLite, PowerSavingMode, ... = 0 : ลด ping spike จากการที่การ์ดเข้าโหมดประหยัดไฟ\n" +
                        "- DisableInterruptModeration=true: ลด latency แต่เพิ่ม CPU (ค่าเริ่ม: ไม่แตะ)\n" +
                        "- DisablePowerManagement: ปิดเฉพาะ 'Allow the computer to turn off this device' (ไม่แตะ Wake-on-LAN)\n" +
-                       "*มีผลหลังรีสตาร์ท (ไม่ตัดเน็ตระหว่าง Apply)",
+                       "*มีผลหลังรีสตาร์ต (ไม่ตัดเน็ตระหว่าง Apply)",
                 Params = new JObj
                 {
                     ["DisablePowerManagement"] = true, ["DisableInterruptModeration"] = false,
@@ -618,7 +618,7 @@ namespace FrameX.Tweaks
             {
                 Id = "net.qos", Category = "Network", Risk = "Low", Reboot = true,
                 Name = "QoS: ติดป้าย DSCP 46 ให้ packet ของ FiveM",
-                Desc = "สร้าง QoS policy (แบบเดียวกับ Local Group Policy > Policy-based QoS) ให้ packet ของ FiveM มีป้าย DSCP 46 (Expedited Forwarding)\nrouter ที่รองรับ QoS/WMM ตาม DSCP จะส่ง packet เกมก่อน ลด ping spike เวลามีคนดู YouTube/โหลดไฟล์ — ถ้า router ไม่รองรับจะไม่มีผล (แต่ไม่เสียหาย)\nตั้ง Tcpip\\QoS\\'Do not use NLA'=1 ให้มีผลบนเครื่องที่ไม่อยู่ใน domain — มีผลหลังรีสตาร์ท",
+                Desc = "สร้าง QoS policy (แบบเดียวกับ Local Group Policy > Policy-based QoS) ให้ packet ของ FiveM มีป้าย DSCP 46 (Expedited Forwarding)\nrouter ที่รองรับ QoS/WMM ตาม DSCP จะส่ง packet เกมก่อน ลด ping spike เวลามีคนดู YouTube/โหลดไฟล์ — ถ้า router ไม่รองรับจะไม่มีผล (แต่ไม่เสียหาย)\nตั้ง Tcpip\\QoS\\'Do not use NLA'=1 ให้มีผลบนเครื่องที่ไม่อยู่ใน domain — มีผลหลังรีสตาร์ต",
                 Params = new JObj { ["Dscp"] = 46L },
                 Registry = p =>
                 {
@@ -744,7 +744,7 @@ namespace FrameX.Tweaks
                     if (Backup.FirstTouch("MMAGENT|mc")) Backup.Add(Backup.Action("MMAgentCompressionOn"));
                     if (Fmo.DryRun) { Fmo.Log("  [จำลอง] Disable-MMAgent -MemoryCompression", LogLevel.DRY); return; }
                     MemoryCompression.Set(false);
-                    Fmo.Log("  Memory compression: off (มีผลหลังรีสตาร์ท)");
+                    Fmo.Log("  Memory compression: off (มีผลหลังรีสตาร์ต)");
                 },
                 Test = p => MemoryCompression.Get() == false
             });
@@ -903,8 +903,8 @@ namespace FrameX.Tweaks
             c.Add(new Tweak
             {
                 Id = "sys.updatepause", Category = "System", Risk = "Low",
-                Name = "หยุด Windows Update ชั่วคราว + Active hours + ไม่รีสตาร์ทเอง",
-                Desc = "- หยุดอัปเดต Days วัน (0-35 เหมือนปุ่ม Pause updates ใน Settings, 0 = ไม่หยุด)\n- Active hours: Windows ไม่รีสตาร์ทช่วงเวลานี้ (ห่างกันไม่เกิน 18 ชม.)\n- PreventAutoReboot: ไม่รีสตาร์ทเองขณะ log on อยู่\nย้อนกลับรายการนี้ = กลับมาอัปเดตตามปกติ (อย่าหยุดนานเพราะเป็น security update)",
+                Name = "หยุด Windows Update ชั่วคราว + Active hours + ไม่รีสตาร์ตเอง",
+                Desc = "- หยุดอัปเดต Days วัน (0-35 เหมือนปุ่ม Pause updates ใน Settings, 0 = ไม่หยุด)\n- Active hours: Windows ไม่รีสตาร์ตช่วงเวลานี้ (ห่างกันไม่เกิน 18 ชม.)\n- PreventAutoReboot: ไม่รีสตาร์ตเองขณะ log on อยู่\nย้อนกลับรายการนี้ = กลับมาอัปเดตตามปกติ (อย่าหยุดนานเพราะเป็น security update)",
                 Params = new JObj { ["Days"] = 7L, ["ActiveHoursStart"] = 10L, ["ActiveHoursEnd"] = 2L, ["PreventAutoReboot"] = true },
                 Registry = p =>
                 {
@@ -1084,13 +1084,13 @@ namespace FrameX.Tweaks
             c.Add(new Tweak
             {
                 Id = "gpu.nvidia", Category = "Gpu", Risk = "Medium",
-                Name = "NVIDIA: สร้างโปรไฟล์ FiveM (ผ่าน NVIDIA Profile Inspector)",
+                Name = "NVIDIA: สร้างโพรไฟล์ FiveM (ผ่าน NVIDIA Profile Inspector)",
                 Desc = "สร้างไฟล์ .nip แล้ว import ด้วย NVIDIA Profile Inspector (ต้องดาวน์โหลดก่อนที่หน้า เครื่องมือ > NVIDIA Profile Inspector)\n" +
                        "- PreferMaxPerformance: PREFERRED_PSTATE (0x1057EB71) = 1 Prefer maximum performance\n" +
                        "- LowLatency: PRERENDERLIMIT (0x007BA09E) = 1\n" +
                        "- MaxFps: Max Frame Rate (FRL_FPS 0x10835002) จำกัด FPS ให้เฟรมนิ่ง — '' = ไม่แตะ, 0 = ไม่จำกัด, ตัวเลข = FPS (หน้า เครื่องมือ > จำกัด FPS ให้นิ่ง แนะนำค่าให้)\n" +
                        "- TextureFilterQuality: QUALITY_ENHANCEMENTS (0x00CE2691) 20=High performance 10=Performance 0=Quality -10=High quality ('' = ไม่แตะ)\n" +
-                       "ผูกกับ FiveM.exe และ GTAProcess ทุก build — ย้อนกลับ: ลบโปรไฟล์ใน NPI (โปรแกรมย้อนให้ไม่ได้)",
+                       "ผูกกับ FiveM.exe และ GTAProcess ทุก build — ย้อนกลับ: ลบโพรไฟล์ใน NPI (โปรแกรมย้อนให้ไม่ได้)",
                 Params = new JObj { ["PreferMaxPerformance"] = true, ["LowLatency"] = true, ["TextureFilterQuality"] = 10L, ["MaxFps"] = "", ["ProfileName"] = "FiveM (5M Optimizer)" },
                 Apply = p =>
                 {
@@ -1111,7 +1111,7 @@ namespace FrameX.Tweaks
                         set.Add(new KeyValuePair<uint, long>(Nvidia.FRL_FPS, fps));
                     }
                     if (set.Count == 0) throw new SkipException("ไม่ได้เลือกค่าใดให้ตั้ง");
-                    if (Fmo.DryRun) { Fmo.Log($"  [จำลอง] import โปรไฟล์ NVIDIA ({set.Count} ค่า) ให้ {string.Join(", ", exes)}", LogLevel.DRY); return; }
+                    if (Fmo.DryRun) { Fmo.Log($"  [จำลอง] import โพรไฟล์ NVIDIA ({set.Count} ค่า) ให้ {string.Join(", ", exes)}", LogLevel.DRY); return; }
                     string nip = Path.Combine(Fmo.Root, "tools", "fivem_5m.nip");
                     Directory.CreateDirectory(Path.GetDirectoryName(nip));
                     Nvidia.WriteNip(p.Str("ProfileName"), exes, set, nip);
@@ -1119,11 +1119,11 @@ namespace FrameX.Tweaks
                     RunResult r;
                     using (Tools.OpenVerifiedNpi())   // ล็อก + ตรวจ hash อีกครั้ง แล้วถือไว้จนรันเสร็จ
                         r = Native.ExecRaw(npi, "-silentImport " + Native.JoinArgs(nip), 30000);
-                    // NPI เป็นโปรแกรม GUI: import ไม่ผ่าน (เช่น exe ถูกผูกกับโปรไฟล์อื่นอยู่แล้ว) มักขึ้นกล่องข้อความแล้วค้าง แทนที่จะคืน exit code
+                    // NPI เป็นโปรแกรม GUI: import ไม่ผ่าน (เช่น exe ถูกผูกกับโพรไฟล์อื่นอยู่แล้ว) มักขึ้นกล่องข้อความแล้วค้าง แทนที่จะคืน exit code
                     if (r.Output == "timeout") throw new FmoException("NVIDIA Profile Inspector ไม่ตอบภายใน 30 วินาที (อาจขึ้นหน้าต่างแจ้ง error) — เปิด NPI แล้ว import ไฟล์ " + nip + " เองเพื่อดูสาเหตุ");
                     if (!r.Ok) throw new FmoException("NVIDIA Profile Inspector import ล้มเหลว (exit " + r.ExitCode + ")");
                     if (Regex.IsMatch(r.Output ?? "", @"error|exception|failed", RegexOptions.IgnoreCase)) throw new FmoException("NVIDIA Profile Inspector แจ้ง error: " + r.Output.Trim());
-                    Fmo.Log($"  import เสร็จ (ยืนยันผลไม่ได้ 100% — NPI ไม่รายงานผล) เปิด NPI ตรวจโปรไฟล์ '{p.Str("ProfileName")}' ได้", LogLevel.OK);
+                    Fmo.Log($"  import เสร็จ (ยืนยันผลไม่ได้ 100% — NPI ไม่รายงานผล) เปิด NPI ตรวจโพรไฟล์ '{p.Str("ProfileName")}' ได้", LogLevel.OK);
                     if (p.Has("MaxFps")) Fmo.Log(p.Long("MaxFps") == 0 ? "  Max Frame Rate: ไม่จำกัด" : $"  Max Frame Rate: {p.Long("MaxFps")} FPS (มีผลเมื่อเปิด FiveM ครั้งถัดไป)", LogLevel.OK);
                 }
             });

@@ -60,7 +60,7 @@ namespace FrameX.Tweaks
             return f.CreationTime;
         }
 
-        /// <summary>ลบข้อมูลระบุตัวตนออกจากข้อความที่ผู้ใช้อาจคัดลอกส่งคนอื่น: IP (v4/v6), query ใน URL (token), path โปรไฟล์ (ชื่อผู้ใช้), ชื่อเครื่อง</summary>
+        /// <summary>ลบข้อมูลระบุตัวตนออกจากข้อความที่ผู้ใช้อาจคัดลอกส่งคนอื่น: IP (v4/v6), query ใน URL (token), path โพรไฟล์ (ชื่อผู้ใช้), ชื่อเครื่อง</summary>
         public static string Redact(string s) => Redact(s, 160);
 
         public static string Redact(string s, int max)
@@ -267,7 +267,7 @@ namespace FrameX.Tweaks
                 {
                     var tot = joins.Select(x => D(x, "TotalSec")).ToList();
                     var last = joins.Last();
-                    string phases = $"โหลด resource {D(last, "DownloadSec"):0.#}s ({D(last, "DownloadedMiB"):0.#} MiB ใหม่) · เชื่อมต่อ {D(last, "ConnectSec"):0.#}s · โหลดแมพ/สคริปต์ {D(last, "ScriptsSec"):0.#}s";
+                    string phases = $"โหลด resource {D(last, "DownloadSec"):0.#}s ({D(last, "DownloadedMiB"):0.#} MiB ใหม่) · เชื่อมต่อ {D(last, "ConnectSec"):0.#}s · โหลดแมป/สคริปต์ {D(last, "ScriptsSec"):0.#}s";
                     double dlSec = D(last, "DownloadSec"), mib = D(last, "DownloadedMiB");
                     string fix = dlSec > 60 && mib < 50 ? "โหลด resource นานทั้งที่ดาวน์โหลดน้อย = อ่านไฟล์/cache ช้า: ใช้ SSD, เปิด fivem.defender, อย่าล้าง cache บ่อย" :
                                  mib >= 200 ? "ครั้งนี้ดาวน์โหลดใหม่เยอะ (cache ถูกล้างหรือเซิร์ฟอัปเดต) ครั้งถัดไปควรเร็วขึ้น" : "";
@@ -554,7 +554,7 @@ namespace FrameX.Tweaks
             if (err > 0) sb.AppendLine($"• SCRIPT ERROR {err:0} ครั้ง ({(hours > 0 ? err / hours : err):0.#}/ชม.): {string.Join(", ", errs.Select(e => $"{e.Key} ×{e.n}"))}");
             if (stall > 0) sb.AppendLine($"• เกมค้างจากสคริปต์ (LoadObjectsNow ฯลฯ) {stall:0} ครั้ง รวม {stallSec:0.#} วินาที");
             if (hours >= 0.1 && asset > 0) sb.AppendLine($"• โหลด asset ระหว่างเล่น {asset / hours:0}/ชม. (รถ/เสื้อผ้า/MLO ที่ยังไม่อยู่ใน cache)");
-            if (D(last, "TotalSec") > 0) sb.AppendLine($"• เวลาเข้าเซิร์ฟ {D(last, "TotalSec"):0} วินาที (โหลด resource {D(last, "DownloadSec"):0.#}s / เชื่อมต่อ {D(last, "ConnectSec"):0.#}s / โหลดแมพ+สคริปต์ {D(last, "ScriptsSec"):0.#}s)");
+            if (D(last, "TotalSec") > 0) sb.AppendLine($"• เวลาเข้าเซิร์ฟ {D(last, "TotalSec"):0} วินาที (โหลด resource {D(last, "DownloadSec"):0.#}s / เชื่อมต่อ {D(last, "ConnectSec"):0.#}s / โหลดแมป+สคริปต์ {D(last, "ScriptsSec"):0.#}s)");
 
             // NUI จากการเล่นจริง (Auto mode) บนเซิร์ฟนี้
             var plays = PlayStats.History().Where(p => p.Str("Server") == g.Key).Select(p => p["Monitor"] as JObj).Where(m => m != null && D(m, "NuiCpu") >= 0).ToList();

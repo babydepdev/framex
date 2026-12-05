@@ -295,7 +295,7 @@ namespace FrameX.Tweaks
                 var g = r.Gateway;
                 bool localBad = g.LossPct > 0 || g.Jitter >= 5 || g.Avg >= 10;
                 f.Add(new Finding(localBad ? "WARN" : "OK", "เราเตอร์", $"ping ไปเราเตอร์ ({gw}) {g.Avg} ms | jitter {g.Jitter} ms | loss {g.LossPct}%",
-                    localBad ? "ปัญหาอยู่ในบ้าน (Wi-Fi/เราเตอร์/สาย) — ใช้สาย LAN, รีสตาร์ทเราเตอร์, ปิดการดาวน์โหลดในเครื่องอื่น" : "เครือข่ายในบ้านปกติ — ถ้า ping ไปเซิร์ฟสูง เป็นที่ระยะทาง/ISP"));
+                    localBad ? "ปัญหาอยู่ในบ้าน (Wi-Fi/เราเตอร์/สาย) — ใช้สาย LAN, รีสตาร์ตเราเตอร์, ปิดการดาวน์โหลดในเครื่องอื่น" : "เครือข่ายในบ้านปกติ — ถ้า ping ไปเซิร์ฟสูง เป็นที่ระยะทาง/ISP"));
             }
             if (wifi) f.Add(new Finding("WARN", "เครือข่าย", $"เชื่อมต่อผ่าน Wi-Fi ({adapter})", "Wi-Fi มี jitter และ loss สูงกว่าสาย LAN — ใช้สาย LAN ถ้าทำได้"));
 
@@ -342,8 +342,8 @@ namespace FrameX.Tweaks
             ("ArmouryCrate.Service", "ASUS Armoury Crate service", "ทำให้ DPC/กระตุกเป็นจังหวะในหลายเครื่อง", "WARN"),
             ("LightingService", "ASUS Aura Lighting service", "polling RGB เป็นรอบ — ปิดตอนเล่น", "WARN"),
             ("lghub", "Logitech G HUB", "ปิด LIGHTSYNC/Game integration ถ้าไม่ใช้", "INFO"),
-            ("Razer Synapse", "Razer Synapse", "ปิด Chroma Connect/โมดูลที่ไม่ใช้", "INFO"),
-            ("RazerCentralService", "Razer Central", "ปิดโมดูลที่ไม่ใช้", "INFO"),
+            ("Razer Synapse", "Razer Synapse", "ปิด Chroma Connect/มอดูลที่ไม่ใช้", "INFO"),
+            ("RazerCentralService", "Razer Central", "ปิดมอดูลที่ไม่ใช้", "INFO"),
             ("NZXT CAM", "NZXT CAM", "overlay + polling sensor — ปิด overlay ตอนเล่น", "WARN"),
             ("SignalRgb", "SignalRGB", "ใช้ CPU/USB ต่อเนื่อง — ปิดตอนเล่น", "WARN"),
             ("wallpaper32", "Wallpaper Engine", "ตั้งให้ pause เมื่อมีโปรแกรม fullscreen", "WARN"),

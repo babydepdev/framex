@@ -101,7 +101,7 @@ build.ps1                 build + copy ไป dist
 - ไฟล์ backup เก็บเฉพาะ undo action ที่ whitelist ไว้และ validate ค่าก่อนทำ (ไม่เก็บคำสั่ง shell)
 - key registry ที่โปรแกรมสร้างถูกลบตอนกู้คืนถ้าไม่มีค่าเหลือ
 - Auto mode / ล้าง cache ตามเวลา รันเฉพาะจาก Program Files (ผู้ใช้ธรรมดาแก้ไม่ได้) และปฏิเสธถ้าบัญชีไม่ตรงกับคนที่ log on
-- ลบไฟล์: ปฏิเสธ root ไดรฟ์ / Windows / Program Files / ProgramData / โปรไฟล์ / Documents / Desktop / Downloads / โฟลเดอร์ที่มีโปรแกรมนี้ (รวม path แบบ 8.3) และไม่ตาม junction/symlink
+- ลบไฟล์: ปฏิเสธ root ไดรฟ์ / Windows / Program Files / ProgramData / โพรไฟล์ / Documents / Desktop / Downloads / โฟลเดอร์ที่มีโปรแกรมนี้ (รวม path แบบ 8.3) และไม่ตาม junction/symlink
 - ไม่แตะไฟล์เกม/หน่วยความจำของเกม — ปรับเฉพาะการตั้งค่า Windows
 - ไม่ดาวน์โหลดอะไรโดยไม่ถาม; PresentMon ตรวจลายเซ็น `O=Intel Corporation` ทุกครั้งก่อนรัน
 

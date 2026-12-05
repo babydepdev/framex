@@ -190,7 +190,7 @@ namespace FrameX.Ui
             sp.Children.Add(msg);
             sp.Children.Add(new TextBlock
             {
-                Text = $"จะเขียนลงโปรไฟล์ NVIDIA '{profileName}' ของ FiveM พร้อมค่าอื่นของรายการ gpu.nvidia (Prefer max performance / Low latency / Texture filter) ผ่าน NVIDIA Profile Inspector\n" +
+                Text = $"จะเขียนลงโพรไฟล์ NVIDIA '{profileName}' ของ FiveM พร้อมค่าอื่นของรายการ gpu.nvidia (Prefer max performance / Low latency / Texture filter) ผ่าน NVIDIA Profile Inspector\n" +
                        "มีผลเมื่อเปิด FiveM ครั้งถัดไป · ย้อนกลับ: ตั้งเป็น 0 (ไม่จำกัด)",
                 Foreground = Theme.Muted, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 14, 0, 0)
             });

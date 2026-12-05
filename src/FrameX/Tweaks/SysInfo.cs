@@ -437,7 +437,7 @@ namespace FrameX.Tweaks
             catch { return ""; }
         }
 
-        /// <summary>สเปกแบบข้อความ (คัดลอกไปถามในกลุ่ม/ฟอรั่ม) — ไม่มีข้อมูลระบุตัวตน</summary>
+        /// <summary>สเปกแบบข้อความ (คัดลอกไปถามในกลุ่ม/ฟอรัม) — ไม่มีข้อมูลระบุตัวตน</summary>
         public static string Text(List<Section> secs)
         {
             var sb = new StringBuilder("**สเปกเครื่อง** (FrameX)\n");

@@ -244,7 +244,7 @@ namespace FrameX.Tweaks
             const string GpuFix = "ลด MSAA, Grass, Shadow, Reflection, Post FX หรือความละเอียด (หรือใช้กราฟิก Competitive/FPS) — ค่าที่กิน CPU อย่าง Distance Scaling ลดไปก็ไม่ช่วยมาก";
             if (cpu >= 60) f.Add(new Finding("WARN", "คอขวด", $"{recent.Count} ครั้งที่เล่นล่าสุด: ติดที่ CPU {cpu:0}% ของเฟรม (ติดการ์ดจอ {gpu:0}%) — การ์ดจอรอ CPU อยู่", CpuFix));
             else if (gpu >= 60) f.Add(new Finding("INFO", "คอขวด", $"{recent.Count} ครั้งที่เล่นล่าสุด: ติดที่การ์ดจอ {gpu:0}% ของเฟรม (ติด CPU {cpu:0}%) — การ์ดจอทำงานเต็มที่", GpuFix));
-            else f.Add(new Finding("INFO", "คอขวด", $"{recent.Count} ครั้งที่เล่นล่าสุด: ติด CPU {cpu:0}% · ติดการ์ดจอ {gpu:0}% ของเฟรม — สลับกันไปตามจุดในแมพ", "ลดทั้งค่าที่กิน CPU (Distance Scaling) และการ์ดจอ (MSAA/เงา) อย่างละนิด"));
+            else f.Add(new Finding("INFO", "คอขวด", $"{recent.Count} ครั้งที่เล่นล่าสุด: ติด CPU {cpu:0}% · ติดการ์ดจอ {gpu:0}% ของเฟรม — สลับกันไปตามจุดในแมป", "ลดทั้งค่าที่กิน CPU (Distance Scaling) และการ์ดจอ (MSAA/เงา) อย่างละนิด"));
             var bySrv = withB.GroupBy(Srv).Where(g => g.Count() >= 1).Select(g => (name: g.Key, n: g.Count(), cpu: g.Average(x => x.CpuBound), gpu: g.Average(x => x.GpuBound))).ToList();
             if (bySrv.Count >= 2 && bySrv.Any(x => x.cpu >= 60) && bySrv.Any(x => x.gpu >= 60))
                 foreach (var s in bySrv.Where(x => x.cpu >= 60 || x.gpu >= 60))

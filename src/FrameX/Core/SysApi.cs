@@ -130,7 +130,7 @@ namespace FrameX.Core
         public static string PropertyDisplay(Adapter a, string keyword) =>
             Reg.Get(a.ClassKey + "\\Ndi\\Params\\" + keyword, "ParamDesc") as string ?? keyword;
 
-        /// <summary>ตั้งค่าแบบเดียวกับ Set-NetAdapterAdvancedProperty -NoRestart (เขียน driver key — มีผลหลังรีสตาร์ท adapter)</summary>
+        /// <summary>ตั้งค่าแบบเดียวกับ Set-NetAdapterAdvancedProperty -NoRestart (เขียน driver key — มีผลหลังรีสตาร์ต adapter)</summary>
         public static bool SetProperty(Adapter a, string keyword, string value)
         {
             if (!HasProperty(a, keyword)) return false;
