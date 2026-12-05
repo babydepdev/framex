@@ -20,9 +20,9 @@
     <Deterministic>true</Deterministic>
     <DebugType>embedded</DebugType>
 
-    <Version>2.1.0</Version>
-    <FileVersion>2.1.0.0</FileVersion>
-    <AssemblyVersion>2.1.0.0</AssemblyVersion>
+    <Version>2.2.0</Version>
+    <FileVersion>2.2.0.0</FileVersion>
+    <AssemblyVersion>2.2.0.0</AssemblyVersion>
     <!-- Product คงเป็น "FRAME X": ตัวอัปเดตของเวอร์ชัน 2.0.0 ที่ติดตั้งไปแล้วรับเฉพาะไฟล์ที่ ProductName = "FRAME X" / "5M Optimizer"
          เปลี่ยนได้เมื่อผู้ใช้อัปเดตเป็นเวอร์ชันนี้กันหมดแล้ว (Updater.OurProduct รับ "FrameX" ด้วย) -->
     <Product>FRAME X</Product>
