@@ -233,9 +233,9 @@ namespace FrameX.Ui
 
             // เมาส์: ปุ่มซ้าย/ขวา, ลูกกลิ้ง (ขึ้น/กด/ลง), ตัวเมาส์, ปุ่มข้าง X2 (บน) / X1 (ล่าง)
             double mh = Math.Max(kbH, 3.75);
-            var ms = new Canvas { Width = 3.0 * u, Height = mh * u, Visibility = _s.ShowMouse ? Visibility.Visible : Visibility.Collapsed };
-            if (keys.Length > 0) _kb.Height = mh * u;   // แถวคีย์บอร์ดชิดบน เมาส์ชิดล่าง
-            double mx = 0.55 * u, my = (mh - 3.7) * u, r = 0.9 * u;
+            var ms = new Canvas { Width = 3.35 * u, Height = mh * u, Visibility = _s.ShowMouse ? Visibility.Visible : Visibility.Collapsed };
+            _kb.VerticalAlignment = VerticalAlignment.Center;   // คีย์บอร์ดกับเมาส์อยู่กึ่งกลางแนวตั้งเดียวกัน
+            double mx = 0.9 * u, my = (mh - 3.7) / 2 * u, r = 0.9 * u;   // เว้นห่างจากคีย์บอร์ด + เมาส์อยู่กึ่งกลางแนวตั้ง
             ms.Children.Add(Key("MLeft", "L", mx, my, 0.95 * u, 1.55 * u, 0, 11 * _s.Scale, rim, new CornerRadius(r, 3, 3, 3)));
             ms.Children.Add(Key("MRight", "R", mx + 1.45 * u, my, 0.95 * u, 1.55 * u, 0, 11 * _s.Scale, rim, new CornerRadius(3, r, 3, 3)));
             ms.Children.Add(Key("WheelUp", "▴", mx + 1.0 * u, my + 0.05 * u, 0.4 * u, 0.45 * u, 4 * _s.Scale, 10 * _s.Scale, rim));
