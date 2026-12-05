@@ -11,7 +11,7 @@
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
     <RootNamespace>FrameX</RootNamespace>
-    <AssemblyName>5M Optimizer</AssemblyName>
+    <AssemblyName>FrameX</AssemblyName>
     <StartupObject>FrameX.Program</StartupObject>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Resources\app.ico</ApplicationIcon>

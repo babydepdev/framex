@@ -14,7 +14,8 @@ namespace FrameX
     /// <summary>ติดตั้ง / อัปเดต / ถอนการติดตั้ง (exe ตัวเดียว)</summary>
     public static class Installer
     {
-        public const string UninstallKey = "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\5MOptimizer";
+        public const string UninstallKey = "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\FrameX";
+        public const string LegacyUninstallKey = "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\5MOptimizer";
         public static string Dir => Fmo.InstallDir;
         public static string Exe => Path.Combine(Dir, Fmo.AppName + ".exe");
         public static string Version =>typeof(Installer).Assembly.GetName().Version.ToString(3);
@@ -22,7 +23,7 @@ namespace FrameX
         private static string DesktopLnk => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory), Fmo.Brand + ".lnk");
         private static string StartLnk => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), Fmo.Brand + ".lnk");
         // ทางลัดชื่อเดิม (5M Optimizer / FRAME X) ก่อนเปลี่ยนชื่อเป็น FrameX — ลบตอนติดตั้ง/ถอน
-        private static string[] LegacyLnks => new[] { Fmo.AppName, Fmo.LegacyBrand }
+        private static string[] LegacyLnks => new[] { Fmo.LegacyAppName, Fmo.LegacyBrand }
             .SelectMany(n => new[]
             {
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory), n + ".lnk"),
@@ -30,6 +31,9 @@ namespace FrameX
             }).ToArray();
 
         public static bool IsInstalled => File.Exists(Exe);
+        /// <summary>exe ของเวอร์ชันก่อน 2.2 (C:\Program Files\5M Optimizer\5M Optimizer.exe)</summary>
+        public static string LegacyExe => Path.Combine(Fmo.LegacyInstallDir, Fmo.LegacyAppName + ".exe");
+        public static bool HasLegacyInstall => File.Exists(LegacyExe);
 
         private static bool Ask(string msg, bool quiet) =>
             quiet || ThaiBox.Show(msg, Fmo.Brand, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
@@ -64,15 +68,19 @@ namespace FrameX
         {
             string src = Path.GetFullPath(Fmo.ExePath);
             if (string.Equals(src, Path.GetFullPath(Exe), StringComparison.OrdinalIgnoreCase)) { Info("โปรแกรมนี้คือตัวที่ติดตั้งอยู่แล้ว", silent); return true; }
-            bool update = IsInstalled;
-            // โปรแกรมที่ติดตั้งยังเปิดอยู่ -> เขียนทับไม่ได้
+            bool update = IsInstalled || HasLegacyInstall;
+            // โปรแกรมที่ติดตั้งยังเปิดอยู่ (รวมตัวชื่อเดิม 5M Optimizer) -> เขียนทับไม่ได้
             // process ที่อ่าน path ไม่ได้ (เช่น Auto mode ที่ Task Scheduler รันในบัญชี/session อื่น) นับว่า "อาจเป็นตัวที่ติดตั้ง" ไว้ก่อน
             int self = Process.GetCurrentProcess().Id;
             var running = new List<Process>();
-            foreach (var p in Process.GetProcessesByName(Fmo.AppName))
+            foreach (var p in Process.GetProcessesByName(Fmo.AppName).Concat(Process.GetProcessesByName(Fmo.LegacyAppName)))
             {
                 bool mine;
-                try { mine = p.Id != self && string.Equals(p.MainModule.FileName, Exe, StringComparison.OrdinalIgnoreCase); }
+                try
+                {
+                    string f = p.MainModule.FileName;
+                    mine = p.Id != self && (string.Equals(f, Exe, StringComparison.OrdinalIgnoreCase) || string.Equals(f, LegacyExe, StringComparison.OrdinalIgnoreCase));
+                }
                 catch { mine = p.Id != self; }
                 if (mine) running.Add(p); else p.Dispose();
             }
@@ -97,6 +105,9 @@ namespace FrameX
                 // ไฟล์ติดตั้งที่ดาวน์โหลดจากเบราว์เซอร์มีเครื่องหมายอินเทอร์เน็ตติดมา (File.Copy คัดลอกไปด้วย และ File.Replace
                 // เก็บของไฟล์เดิมไว้) -> ทุกครั้งที่เปิดโปรแกรม Windows จะถามยืนยันความปลอดภัยก่อน แล้วถาม UAC อีกรอบ = ยืนยัน 2 ครั้ง
                 if (!Native.RemoveZoneIdentifier(Exe)) Fmo.Log("ลบเครื่องหมายไฟล์จากอินเทอร์เน็ตไม่ได้ — Windows อาจถามยืนยันก่อนเปิดโปรแกรม", LogLevel.WARN);
+
+                // ติดตั้งเวอร์ชันก่อน 2.2 (ชื่อ 5M Optimizer) ไว้ -> ย้ายข้อมูล / task / registry มาเป็น FrameX
+                MigrateLegacy();
 
                 foreach (var old in LegacyLnks) { try { if (File.Exists(old)) File.Delete(old); } catch { } }
                 Shortcut(DesktopLnk, Exe);
@@ -147,18 +158,21 @@ namespace FrameX
             // scheduled tasks ของโปรแกรม
             try
             {
-                foreach (var n in Tasks.ListNames(Fmo.TaskFolder)) { Tasks.Stop(Fmo.TaskFolder, n); Tasks.Delete(Fmo.TaskFolder, n); }
-                Tasks.DeleteFolderIfEmpty(Fmo.TaskFolder);
+                foreach (var folder in new[] { Fmo.TaskFolder, Fmo.LegacyTaskFolder })
+                {
+                    foreach (var n in Tasks.ListNames(folder)) { Tasks.Stop(folder, n); Tasks.Delete(folder, n); }
+                    Tasks.DeleteFolderIfEmpty(folder);
+                }
             }
             catch (Exception e) { Fmo.Log("ลบ scheduled task ไม่ได้: " + e.Message, LogLevel.WARN); }
             // ปิด Auto mode ที่ยังรันอยู่
-            foreach (var p in Process.GetProcessesByName(Fmo.AppName))
+            foreach (var p in Process.GetProcessesByName(Fmo.AppName).Concat(Process.GetProcessesByName(Fmo.LegacyAppName)))
             {
-                try { if (p.Id != Process.GetCurrentProcess().Id && string.Equals(p.MainModule.FileName, Exe, StringComparison.OrdinalIgnoreCase)) p.Kill(); } catch { }
+                try { if (p.Id != Process.GetCurrentProcess().Id && (string.Equals(p.MainModule.FileName, Exe, StringComparison.OrdinalIgnoreCase) || string.Equals(p.MainModule.FileName, LegacyExe, StringComparison.OrdinalIgnoreCase))) p.Kill(); } catch { }
             }
 
             foreach (var l in new[] { DesktopLnk, StartLnk }.Concat(LegacyLnks)) { try { if (File.Exists(l)) File.Delete(l); } catch { } }
-            foreach (var key in new[] { UninstallKey, Tools.AppRegKey })
+            foreach (var key in new[] { UninstallKey, Tools.AppRegKey, LegacyUninstallKey, Tools.LegacyAppRegKey })
                 try { Reg.Split(key, out var hk, out var sub); using (hk) hk.DeleteSubKeyTree(sub, false); } catch { }
 
             // ย้ายข้อมูลผู้ใช้ไป Documents
@@ -193,6 +207,129 @@ namespace FrameX
                 { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetTempPath() });
             }
             return true;
+        }
+
+        // ================================================================ ย้ายจากชื่อเดิม (5M Optimizer, ก่อน 2.2)
+        /// <summary>
+        /// ย้ายของเวอร์ชันก่อน 2.2 มาอยู่ใต้ชื่อ FrameX: scheduled task (คง trigger เดิม), โฟลเดอร์ข้อมูล (backups / logs / config / benchmarks / tools),
+        /// ค่าใน HKLM\SOFTWARE\5M Optimizer (รวมกุญแจลายเซ็น backup) และรายการใน Settings > Apps
+        /// ทำซ้ำได้ — ส่วนที่ย้ายไม่ได้จะเขียน log แล้วข้าม ไม่ทำให้การติดตั้งล้ม
+        /// </summary>
+        private static void MigrateLegacy()
+        {
+            string oldDir = Fmo.LegacyInstallDir;
+            if (string.Equals(Path.GetFullPath(oldDir).TrimEnd('\\'), Path.GetFullPath(Dir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) return;
+            string Swap(string text) =>
+                System.Text.RegularExpressions.Regex.Replace(
+                    System.Text.RegularExpressions.Regex.Replace(text, System.Text.RegularExpressions.Regex.Escape(LegacyExe), Exe.Replace("$", "$$"), System.Text.RegularExpressions.RegexOptions.IgnoreCase),
+                    System.Text.RegularExpressions.Regex.Escape(oldDir), Dir.Replace("$", "$$"), System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+            // 0) PresentMon ที่ Auto mode / แถบ FPS ของตัวเดิมเปิดไว้ ยังรันต่อหลังปิดตัวแม่ (จบเองเมื่อเกมปิด)
+            //    และใช้โฟลเดอร์เดิมเป็น working directory -> ลบโฟลเดอร์เดิมไม่ได้ ปิดเฉพาะตัวที่รันจากโฟลเดอร์เดิม
+            foreach (var p in Process.GetProcesses())
+            {
+                try
+                {
+                    if (p.ProcessName.StartsWith("PresentMon", StringComparison.OrdinalIgnoreCase)
+                        && p.MainModule.FileName.StartsWith(oldDir.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
+                    { p.Kill(); p.WaitForExit(3000); }
+                }
+                catch { }
+                finally { p.Dispose(); }
+            }
+
+            // 1) scheduled tasks: ชื่อ + path exe ใหม่ trigger เดิม
+            try
+            {
+                foreach (var n in Tasks.ListNames(Fmo.LegacyTaskFolder))
+                {
+                    string xml = Tasks.GetXml(Fmo.LegacyTaskFolder, n);
+                    Tasks.Stop(Fmo.LegacyTaskFolder, n);
+                    if (xml != null && n.StartsWith(Fmo.LegacyAppName + " ", StringComparison.Ordinal))
+                    {
+                        string nn = Fmo.AppName + n.Substring(Fmo.LegacyAppName.Length);
+                        Tasks.Register(Fmo.TaskFolder, nn, Swap(xml));
+                        Fmo.Log($"ย้าย scheduled task {Fmo.LegacyTaskFolder}{n} -> {Fmo.TaskFolder}{nn}", LogLevel.OK);
+                    }
+                    Tasks.Delete(Fmo.LegacyTaskFolder, n);
+                }
+                Tasks.DeleteFolderIfEmpty(Fmo.LegacyTaskFolder);
+            }
+            catch (Exception e) { Fmo.Log("ย้าย scheduled task ชื่อเดิมไม่ได้: " + e.Message, LogLevel.WARN); }
+
+            // 2) โฟลเดอร์ข้อมูล (ไม่ตาม junction/symlink)
+            try
+            {
+                if (Directory.Exists(oldDir) && (File.GetAttributes(oldDir) & FileAttributes.ReparsePoint) == 0)
+                {
+                    foreach (var d in Directory.GetDirectories(oldDir))
+                    {
+                        if ((File.GetAttributes(d) & FileAttributes.ReparsePoint) != 0) continue;
+                        string t = Path.Combine(Dir, Path.GetFileName(d));
+                        if (!Directory.Exists(t)) Directory.Move(d, t); else MergeMove(d, t);
+                    }
+                    // exe เดิมเพิ่งถูกปิด — Windows อาจยังล็อกไฟล์อยู่ครู่หนึ่ง ลองซ้ำได้ราว 5 วินาที (ที่เหลือ FrameX ลบให้ตอนเปิดครั้งถัดไป)
+                    for (int i = 0; i < 20 && !CleanupLegacyDir(); i++) System.Threading.Thread.Sleep(250);
+                    if (Directory.Exists(oldDir)) Fmo.Log("โฟลเดอร์ " + oldDir + " ยังลบไม่ได้ — จะลบให้ตอนเปิด FrameX ครั้งถัดไป", LogLevel.WARN);
+                    Fmo.Log($"ย้ายข้อมูลจาก {oldDir} -> {Dir}", LogLevel.OK);
+                }
+            }
+            catch (Exception e) { Fmo.Log("ย้ายโฟลเดอร์ข้อมูลเดิมไม่ได้: " + e.Message, LogLevel.WARN); }
+
+            // 3) registry: กุญแจลายเซ็นก่อน แล้วค่าอื่น ๆ (แหล่งอัปเดต / hash ของเครื่องมือ / driver ที่เคยเห็น) แล้วลบของเดิม
+            try
+            {
+                Integrity.EnsureKey();
+                CopyValues(Tools.LegacyAppRegKey, Tools.AppRegKey);
+                foreach (var key in new[] { Tools.LegacyAppRegKey, LegacyUninstallKey })
+                    try { Reg.Split(key, out var hk, out var sub); using (hk) hk.DeleteSubKeyTree(sub, false); } catch { }
+            }
+            catch (Exception e) { Fmo.Log("ย้าย registry ชื่อเดิมไม่ได้: " + e.Message, LogLevel.WARN); }
+        }
+
+        /// <summary>
+        /// ลบโฟลเดอร์ติดตั้งเดิม (5M Optimizer) ถ้าเหลือแค่ exe เดิม / ไฟล์ .new / โฟลเดอร์ว่าง — มีไฟล์อื่นอยู่ (ยังย้ายไม่หมด) = ไม่แตะ
+        /// true = ไม่มีโฟลเดอร์เดิมแล้ว · เรียกตอนติดตั้งและตอนเปิดตัวที่ติดตั้ง (exe เดิมอาจยังถูกล็อกตอนติดตั้ง)
+        /// </summary>
+        public static bool CleanupLegacyDir()
+        {
+            string oldDir = Fmo.LegacyInstallDir;
+            try
+            {
+                if (!Directory.Exists(oldDir)) return true;
+                if ((File.GetAttributes(oldDir) & FileAttributes.ReparsePoint) != 0) return false;
+                var leftovers = Directory.GetFiles(oldDir, "*", SearchOption.AllDirectories);
+                if (leftovers.Any(f => !string.Equals(f, LegacyExe, StringComparison.OrdinalIgnoreCase) && !string.Equals(f, LegacyExe + ".new", StringComparison.OrdinalIgnoreCase))) return false;
+                foreach (var f in leftovers) File.Delete(f);
+                Directory.Delete(oldDir, true);   // เหลือแต่โฟลเดอร์ว่าง
+                return true;
+            }
+            catch { return false; }
+        }
+
+        /// <summary>ย้ายไฟล์ที่ปลายทางยังไม่มี (ไม่เขียนทับ) แล้วลบโฟลเดอร์ต้นทางถ้าว่าง</summary>
+        private static void MergeMove(string s, string t)
+        {
+            Directory.CreateDirectory(t);
+            foreach (var f in Directory.GetFiles(s)) { string tf = Path.Combine(t, Path.GetFileName(f)); if (!File.Exists(tf)) File.Move(f, tf); }
+            foreach (var d in Directory.GetDirectories(s))
+                if ((File.GetAttributes(d) & FileAttributes.ReparsePoint) == 0) MergeMove(d, Path.Combine(t, Path.GetFileName(d)));
+            try { Directory.Delete(s, false); } catch { }
+        }
+
+        /// <summary>คัดลอกค่า (ชั้นเดียว) ที่ปลายทางยังไม่มี</summary>
+        private static void CopyValues(string from, string to)
+        {
+            Reg.Split(from, out var hf, out var sf);
+            Reg.Split(to, out var ht, out var st);
+            using (hf) using (ht)
+            using (var src = hf.OpenSubKey(sf))
+            {
+                if (src == null) return;
+                using (var dst = ht.CreateSubKey(st))
+                    foreach (var n in src.GetValueNames())
+                        if (dst.GetValue(n) == null) dst.SetValue(n, src.GetValue(n, null, RegistryValueOptions.DoNotExpandEnvironmentNames), src.GetValueKind(n));
+            }
         }
 
         private static void CopyDir(string s, string t)

@@ -329,7 +329,7 @@ namespace FrameX.Tweaks
 
             try
             {
-                var skip = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Memory Compression", "System", "MsMpEng", "MsMpEngCP", "dwm", "explorer", "svchost", "csrss", "lsass", "audiodg", "Registry", "services", "wininit", "Idle", "5M Optimizer" };
+                var skip = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Memory Compression", "System", "MsMpEng", "MsMpEngCP", "dwm", "explorer", "svchost", "csrss", "lsass", "audiodg", "Registry", "services", "wininit", "Idle", "FrameX", "5M Optimizer" };
                 var heavy = Process.GetProcesses()
                     .Select(p => { try { var r = new { Name = p.ProcessName, WS = p.WorkingSet64 }; p.Dispose(); return r; } catch { p.Dispose(); return null; } })
                     .Where(x => x != null && !skip.Contains(x.Name) && !x.Name.StartsWith("vmmem", StringComparison.OrdinalIgnoreCase) && !x.Name.StartsWith("FiveM", StringComparison.OrdinalIgnoreCase))
@@ -497,6 +497,10 @@ namespace FrameX.Tweaks
                 if (want != got) fails.Add($"Share round-trip: เปิด {got} จาก {want}");
                 if (Json.Serialize(back, false).Contains("secret")) fails.Add("Share: path ส่วนตัวหลุดไปในโค้ด");
                 try { Share.Decode("5MO1-%%%"); fails.Add("Share: โค้ดเสียต้อง error"); } catch (FmoException) { }
+                // โค้ดใหม่ขึ้นต้น FX1- และโค้ดเดิม (5MO1-, ก่อน 2.2) ยังนำเข้าได้
+                if (!code.StartsWith("FX1-", StringComparison.Ordinal)) fails.Add("Share: โค้ดใหม่ต้องขึ้นต้นด้วย FX1-");
+                var (old, _) = Share.Decode("5MO1-" + code.Substring("FX1-".Length));
+                if (Catalog.All.Count(t => Engine.Enabled(old, t.Id)) != want) fails.Add("Share: โค้ดเดิม 5MO1- นำเข้าไม่ได้");
             }
             catch (Exception e) { fails.Add("Share: " + e.Message); }
 

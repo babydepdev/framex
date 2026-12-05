@@ -74,7 +74,8 @@ namespace FrameX.Tweaks
 
         // NVIDIA Profile Inspector ไม่มีลายเซ็นดิจิทัล -> จำ SHA256 ตอนดาวน์โหลดไว้ใน HKLM (เขียนได้เฉพาะ admin)
         // แล้วตรวจทุกครั้งก่อนรัน — โฟลเดอร์ tools ของโหมด portable ผู้ใช้ทั่วไปเขียนได้ จึงเชื่อไฟล์ในนั้นเฉย ๆ ไม่ได้
-        public const string AppRegKey = "HKLM\\SOFTWARE\\5M Optimizer";
+        public const string AppRegKey = "HKLM\\SOFTWARE\\FrameX";
+        public const string LegacyAppRegKey = "HKLM\\SOFTWARE\\5M Optimizer";
         private const string NpiHashValue = "NpiSha256";
 
         private static string HashOf(Stream s)

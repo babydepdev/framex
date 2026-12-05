@@ -25,8 +25,8 @@ namespace FrameX.Tweaks
         private const string GfxDrivers = "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers";
         private const string KernelKey = "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel";
         private const string DisplayClass = "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}";
-        public const string TaskAutoBoost = "5M Optimizer AutoBoost";
-        public const string TaskCacheClean = "5M Optimizer CacheClean";
+        public const string TaskAutoBoost = "FrameX AutoBoost";
+        public const string TaskCacheClean = "FrameX CacheClean";
 
         private static RegEntry D(string p, string n, long v) => new RegEntry(p, n, RegistryValueKind.DWord, v);
         private static RegEntry S(string p, string n, string v) => new RegEntry(p, n, RegistryValueKind.String, v);
@@ -1091,7 +1091,7 @@ namespace FrameX.Tweaks
                        "- MaxFps: Max Frame Rate (FRL_FPS 0x10835002) จำกัด FPS ให้เฟรมนิ่ง — '' = ไม่แตะ, 0 = ไม่จำกัด, ตัวเลข = FPS (หน้า เครื่องมือ > จำกัด FPS ให้นิ่ง แนะนำค่าให้)\n" +
                        "- TextureFilterQuality: QUALITY_ENHANCEMENTS (0x00CE2691) 20=High performance 10=Performance 0=Quality -10=High quality ('' = ไม่แตะ)\n" +
                        "ผูกกับ FiveM.exe และ GTAProcess ทุก build — ย้อนกลับ: ลบโพรไฟล์ใน NPI (โปรแกรมย้อนให้ไม่ได้)",
-                Params = new JObj { ["PreferMaxPerformance"] = true, ["LowLatency"] = true, ["TextureFilterQuality"] = 10L, ["MaxFps"] = "", ["ProfileName"] = "FiveM (5M Optimizer)" },
+                Params = new JObj { ["PreferMaxPerformance"] = true, ["LowLatency"] = true, ["TextureFilterQuality"] = 10L, ["MaxFps"] = "", ["ProfileName"] = "FiveM (FrameX)" },
                 Apply = p =>
                 {
                     if (!Fmo.Win.Gpu.ToUpperInvariant().Contains("NVIDIA")) throw new SkipException("ไม่พบการ์ด NVIDIA");

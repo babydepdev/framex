@@ -284,10 +284,16 @@ namespace FrameX.Core
                 case "TaskUnregister":
                     {
                         string tn = i.Str("TaskName");
-                        if (tn == null || !tn.StartsWith("5M Optimizer", StringComparison.Ordinal) || tn.Contains("\\")) throw new FmoException("ชื่อ task ไม่ถูกต้อง");
+                        if (tn == null || tn.Contains("\\") || !(tn.StartsWith(Fmo.AppName + " ", StringComparison.Ordinal) || tn.StartsWith(Fmo.LegacyAppName + " ", StringComparison.Ordinal))) throw new FmoException("ชื่อ task ไม่ถูกต้อง");
+                        // backup ก่อน 2.2 ใช้ชื่อเดิม ("5M Optimizer ...") แต่ตัวติดตั้งย้าย task เป็นชื่อใหม่แล้ว — ลบทั้งชื่อใหม่และชื่อเดิม
+                        string tnNew = tn.StartsWith(Fmo.LegacyAppName + " ", StringComparison.Ordinal) ? Fmo.AppName + tn.Substring(Fmo.LegacyAppName.Length) : tn;
                         // หยุด instance ที่กำลังรัน (เช่น watcher ของ Auto mode) ก่อนลบ — DeleteTask ไม่ปิด process ที่รันอยู่
-                        Tasks.Stop(Fmo.TaskFolder, tn);
-                        Tasks.Delete(Fmo.TaskFolder, tn);
+                        foreach (var (folder, name) in new[] { (Fmo.TaskFolder, tnNew), (Fmo.LegacyTaskFolder, tn) })
+                        {
+                            Tasks.Stop(folder, name);
+                            Tasks.Delete(folder, name);
+                        }
+                        tn = tnNew;
                         Fmo.Log($"  task {tn} -> หยุดและลบแล้ว");
                         break;
                     }

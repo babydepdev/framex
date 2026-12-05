@@ -43,7 +43,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 
 ## exe ตัวเดียวทำ 3 อย่าง
 
-1. **เปิดจากที่อื่น** (เช่น Downloads) → หน้าติดตั้ง: ติดตั้ง/อัปเดตไป `C:\Program Files\5M Optimizer` (ชื่อภายใน — โฟลเดอร์ / ชื่อ exe / scheduled task / registry — คงเดิม ให้ backup ที่ลงลายเซ็นไว้, Auto mode และตัวอัปเดตของเวอร์ชันเก่าใช้ต่อได้; ลบเครื่องหมายไฟล์จากอินเทอร์เน็ตออกจาก exe ที่ติดตั้ง จึงถามยืนยันแค่ UAC ครั้งเดียว) + shortcut Desktop/Start Menu + Settings > Apps (เก็บ backups / logs / config เดิมไว้เมื่ออัปเดต) หรือ "เปิดโดยไม่ติดตั้ง"
+1. **เปิดจากที่อื่น** (เช่น Downloads) → หน้าติดตั้ง: ติดตั้ง/อัปเดตไป `C:\Program Files\FrameX\FrameX.exe` (เวอร์ชันก่อน 2.2 ใช้ชื่อ `5M Optimizer` — ตัวติดตั้งย้ายโฟลเดอร์ข้อมูล, scheduled task, registry และกุญแจลายเซ็น backup มาให้เอง backup เดิมจึงกู้คืนได้ และโค้ดแชร์แบบเดิม `5MO1-` ยังนำเข้าได้; ลบเครื่องหมายไฟล์จากอินเทอร์เน็ตออกจาก exe ที่ติดตั้ง จึงถามยืนยันแค่ UAC ครั้งเดียว) + shortcut Desktop/Start Menu + Settings > Apps (เก็บ backups / logs / config เดิมไว้เมื่ออัปเดต) หรือ "เปิดโดยไม่ติดตั้ง"
 2. **เปิดจากโฟลเดอร์ติดตั้ง** → โปรแกรมหลัก (GUI) — มี argument = โหมด CLI
 3. **`/uninstall`** (จาก Settings > Apps) → ถามว่าจะคืนค่า Windows จาก backup ทั้งหมดก่อนไหม, ลบ scheduled tasks, shortcut, registry, ย้าย backups/logs ไป `Documents\FrameX (backup)` แล้วลบโฟลเดอร์โปรแกรม
 

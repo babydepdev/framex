@@ -178,6 +178,8 @@ namespace FrameX
             try { Fmo.Init(root); }
             catch (Exception e) { Out("เริ่มโปรแกรมไม่ได้: " + e.Message, ConsoleColor.Red); return Finish(1); }
             if (a.Has("fivempath")) Fmo.FiveMRoot = a["fivempath"];
+            // หลังอัปเดตจากชื่อเดิม (5M Optimizer): exe เดิมอาจยังถูกล็อกตอนติดตั้ง — ลบโฟลเดอร์เดิมที่เหลือว่างให้
+            if (Fmo.IsInstalledCopy) try { Installer.CleanupLegacyDir(); } catch { }
 
             try
             {

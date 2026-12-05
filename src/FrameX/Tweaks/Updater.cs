@@ -25,7 +25,7 @@ namespace FrameX.Tweaks
         public sealed class Info { public string Version, Tag, ExeUrl, ShaUrl, Notes; public double SizeMB; public bool Newer; }
 
         /// <summary>ชื่อสินค้าใน exe: FrameX หรือชื่อเดิม (FRAME X / 5M Optimizer)</summary>
-        private static bool OurProduct(string p) => p == Fmo.Brand || p == Fmo.LegacyBrand || p == Fmo.AppName;
+        private static bool OurProduct(string p) => p == Fmo.Brand || p == Fmo.LegacyBrand || p == Fmo.AppName || p == Fmo.LegacyAppName;
 
         public static string Repo
         {

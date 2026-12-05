@@ -12,13 +12,15 @@ namespace FrameX.Core
     /// <summary>สถานะกลางของโปรแกรม (เทียบเท่า $global:FMO เดิม)</summary>
     public static class Fmo
     {
-        // ชื่อภายใน (โฟลเดอร์ติดตั้ง / ชื่อ exe / task / registry / key ลายเซ็น backup) — คงเดิม
-        // ให้ backup ที่มีอยู่กู้คืนได้ (ลายเซ็นผูกกับ key นี้), Auto mode เดิมทำงานต่อ และตัวอัปเดตของเวอร์ชันเก่าหาไฟล์เจอ
-        public const string AppName = "5M Optimizer";
+        // ชื่อภายใน (โฟลเดอร์ติดตั้ง / ชื่อ exe / task / registry) — เวอร์ชันก่อน 2.2 ใช้ "5M Optimizer" (Legacy*)
+        // ตัวติดตั้งย้ายของเดิมมาให้เอง: โฟลเดอร์ข้อมูล, scheduled task, registry และกุญแจลายเซ็น backup (Installer.MigrateLegacy)
+        public const string AppName = "FrameX";
+        public const string LegacyAppName = "5M Optimizer";
         public const string Brand = "FrameX";           // ชื่อที่ผู้ใช้เห็น
         public const string LegacyBrand = "FRAME X";    // ชื่อที่ผู้ใช้เห็นของเวอร์ชัน 2.0.0 (shortcut / ProductName ของไฟล์อัปเดต)
         public const string PlanGuid = "f1e5a7c0-5f00-4d00-9e00-0000000005a1";   // power plan ของโปรแกรมเอง
-        public const string TaskFolder = "\\5M Optimizer\\";
+        public const string TaskFolder = "\\FrameX\\";
+        public const string LegacyTaskFolder = "\\5M Optimizer\\";
         public static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         public static string Root;          // โฟลเดอร์ข้อมูล (backups / logs / config) = โฟลเดอร์ของ exe
@@ -58,7 +60,7 @@ namespace FrameX.Core
             {
                 // เปลี่ยนไฟล์ log ตามวัน (watcher ที่รันข้ามวัน)
                 string day = DateTime.Now.ToString("yyyyMMdd", IC);
-                if (day != _logDay) { _logDay = day; _logFile = Root == null ? null : Path.Combine(Root, "logs", "fmo_" + day + ".log"); }
+                if (day != _logDay) { _logDay = day; _logFile = Root == null ? null : Path.Combine(Root, "logs", "framex_" + day + ".log"); }
                 return _logFile;
             }
         }
@@ -109,6 +111,10 @@ namespace FrameX.Core
 
         public static string InstallDir =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), AppName);
+
+        /// <summary>โฟลเดอร์ติดตั้งของเวอร์ชันก่อน 2.2 (C:\Program Files\5M Optimizer)</summary>
+        public static string LegacyInstallDir =>
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), LegacyAppName);
 
         public static bool IsInstalledCopy =>
             ExePath != null && string.Equals(Path.GetDirectoryName(Path.GetFullPath(ExePath)).TrimEnd('\\'), InstallDir.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);

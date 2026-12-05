@@ -9,12 +9,13 @@ using FrameX.Core;
 namespace FrameX.Tweaks
 {
     /// <summary>
-    /// โค้ดแชร์ชุดตั้งค่า (ส่งให้เพื่อนทาง Discord/LINE): 5MO1-&lt;base64url(deflate(json))&gt;
+    /// โค้ดแชร์ชุดตั้งค่า (ส่งให้เพื่อนทาง Discord/LINE): FX1-&lt;base64url(deflate(json))&gt; (เดิม 5MO1-)
     /// เก็บเฉพาะ tweak ที่เปิด + param ที่ต่างจากค่าเริ่ม และตัด param ที่เป็น path ของเครื่อง (ส่วนตัว + เสี่ยง) ทิ้งทั้งขาออกและขาเข้า
     /// </summary>
     public static class Share
     {
-        private const string Prefix = "5MO1-";
+        private const string Prefix = "FX1-", LegacyPrefix = "5MO1-";   // โค้ดเดิม (ก่อน 2.2) ยังนำเข้าได้
+        public static bool LooksLikeCode(string s) => s != null && (s.Contains(Prefix) || s.Contains(LegacyPrefix));
         private const int MaxCode = 32 * 1024, MaxJson = 256 * 1024;
 
         /// <summary>param ที่ไม่แชร์: path ในเครื่อง / รายชื่อ exe / ค่าที่ผูกกับเครื่องคนส่ง</summary>
@@ -57,9 +58,10 @@ namespace FrameX.Tweaks
         public static (JObj config, List<string> summary) Decode(string code)
         {
             code = new string((code ?? "").Where(c => !char.IsWhiteSpace(c)).ToArray());
-            int at = code.IndexOf(Prefix, StringComparison.Ordinal);
-            if (at < 0) throw new FmoException("ไม่ใช่โค้ดของ FrameX (ต้องขึ้นต้นด้วย 5MO1-)");
-            code = code.Substring(at + Prefix.Length);
+            int at = code.IndexOf(Prefix, StringComparison.Ordinal), len = Prefix.Length;
+            if (at < 0) { at = code.IndexOf(LegacyPrefix, StringComparison.Ordinal); len = LegacyPrefix.Length; }
+            if (at < 0) throw new FmoException("ไม่ใช่โค้ดของ FrameX (ต้องขึ้นต้นด้วย FX1-)");
+            code = code.Substring(at + len);
             if (code.Length > MaxCode) throw new FmoException("โค้ดยาวผิดปกติ");
             string b64 = code.Replace('-', '+').Replace('_', '/');
             b64 += new string('=', (4 - b64.Length % 4) % 4);

@@ -1853,8 +1853,8 @@ namespace FrameX.Ui
         private void ImportShareCode()
         {
             string pre = "";
-            try { string c = Clipboard.GetText(); if (c != null && c.Contains("5MO1-")) pre = c.Trim(); } catch { }
-            string code = InputWindow.Ask(this, "นำเข้าโค้ดแชร์", "วางโค้ดที่เพื่อนส่งมา (ขึ้นต้นด้วย 5MO1-)", pre, s => s.StartsWith("5MO1-", StringComparison.Ordinal) ? null : "โค้ดต้องขึ้นต้นด้วย 5MO1- — คัดลอกมาให้ครบทั้งข้อความ", "ถัดไป");
+            try { string c = Clipboard.GetText(); if (c != null && Share.LooksLikeCode(c)) pre = c.Trim(); } catch { }
+            string code = InputWindow.Ask(this, "นำเข้าโค้ดแชร์", "วางโค้ดที่เพื่อนส่งมา (ขึ้นต้นด้วย FX1-)", pre, s => s.StartsWith("FX1-", StringComparison.Ordinal) || s.StartsWith("5MO1-", StringComparison.Ordinal) ? null : "โค้ดต้องขึ้นต้นด้วย FX1- — คัดลอกมาให้ครบทั้งข้อความ", "ถัดไป");
             if (string.IsNullOrWhiteSpace(code)) return;
             var (cfg, summary) = Share.Decode(code);
             int high = summary.Count(s => s.StartsWith("⚠"));

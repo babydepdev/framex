@@ -15,8 +15,13 @@ namespace FrameX.Core
     /// </summary>
     public static class Integrity
     {
-        private const string KeyPath = "SOFTWARE\\5M Optimizer\\Integrity";
+        private const string KeyPath = "SOFTWARE\\FrameX\\Integrity";
+        // ก่อน 2.2 — ย้ายกุญแจเดิมมาใช้ต่อ ลายเซ็นของ backup เดิมจึงยังใช้ได้
+        private const string LegacyKeyPath = "SOFTWARE\\5M Optimizer\\Integrity";
         private static byte[] _key;
+
+        /// <summary>สร้าง/ย้ายกุญแจตอนนี้เลย (ตัวติดตั้งเรียกก่อนลบ registry ชื่อเดิม)</summary>
+        public static void EnsureKey() => Key();
 
         private static byte[] Key()
         {
@@ -25,6 +30,8 @@ namespace FrameX.Core
             {
                 using (var k = hk.OpenSubKey(KeyPath))
                     if (k?.GetValue("BackupKey") is byte[] b && b.Length == 32) return _key = b;
+                byte[] legacy = null;
+                try { using (var k = hk.OpenSubKey(LegacyKeyPath)) if (k?.GetValue("BackupKey") is byte[] lb && lb.Length == 32) legacy = lb; } catch { }
                 // สร้างใหม่: ACL เฉพาะ Administrators + SYSTEM (Users อ่านไม่ได้ จึงปลอมลายเซ็นไม่ได้)
                 var sec = new RegistrySecurity();
                 sec.SetAccessRuleProtection(true, false);
@@ -34,8 +41,8 @@ namespace FrameX.Core
                 using (var k = hk.CreateSubKey(KeyPath, RegistryKeyPermissionCheck.ReadWriteSubTree, sec))
                 {
                     k.SetAccessControl(sec);
-                    var nk = new byte[32];
-                    using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(nk);
+                    var nk = legacy;
+                    if (nk == null) { nk = new byte[32]; using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(nk); }
                     k.SetValue("BackupKey", nk, RegistryValueKind.Binary);
                     return _key = nk;
                 }

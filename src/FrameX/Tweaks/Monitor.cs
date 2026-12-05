@@ -191,7 +191,7 @@ namespace FrameX.Tweaks
 
         public void Start()
         {
-            _th = new Thread(Loop) { IsBackground = true, Name = "5M monitor" };
+            _th = new Thread(Loop) { IsBackground = true, Name = "FrameX monitor" };
             _th.Start();
         }
 

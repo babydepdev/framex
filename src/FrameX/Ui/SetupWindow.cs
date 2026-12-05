@@ -23,7 +23,7 @@ namespace FrameX.Ui
             FontSize = 13;
             try { Icon = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(System.Drawing.Icon.ExtractAssociatedIcon(Fmo.ExePath).Handle, Int32Rect.Empty, System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions()); } catch { }
 
-            bool update = Installer.IsInstalled;
+            bool update = Installer.IsInstalled || Installer.HasLegacyInstall;
             var sp = new StackPanel { Margin = new Thickness(28) };
             var logo = new Image { Source = Theme.Logo, Stretch = System.Windows.Media.Stretch.Uniform, Height = 96, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(-6, 0, 0, 4) };
             System.Windows.Media.RenderOptions.SetBitmapScalingMode(logo, System.Windows.Media.BitmapScalingMode.HighQuality);

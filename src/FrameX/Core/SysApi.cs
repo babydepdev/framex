@@ -325,6 +325,14 @@ namespace FrameX.Core
             f.RegisterTask(name, xml, 6, Type.Missing, Type.Missing, 3, Type.Missing);
         }
 
+        /// <summary>XML ของ task (null = ไม่มี) — ใช้ย้าย task ชื่อเดิมไปชื่อใหม่โดยคง trigger เดิมไว้</summary>
+        public static string GetXml(string folder, string name)
+        {
+            dynamic t = Get(folder, name);
+            if (t == null) return null;
+            try { return (string)t.Xml; } catch { return null; }
+        }
+
         public static void Run(string folder, string name)
         {
             dynamic t = Get(folder, name);

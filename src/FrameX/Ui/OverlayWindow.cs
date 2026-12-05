@@ -111,7 +111,7 @@ namespace FrameX.Ui
                 {
                     Stop(); _pid = pid;
                     try { _sampler = new Sampler(pid) { TrackOthers = true }; _sampler.Start(); } catch { _sampler = null; }
-                    try { _meter = new FrameMeter("5MOOverlay"); if (!_meter.Start(pid)) { _meter.Dispose(); _meter = null; } } catch { _meter = null; }
+                    try { _meter = new FrameMeter("FrameXOverlay"); if (!_meter.Start(pid)) { _meter.Dispose(); _meter = null; } } catch { _meter = null; }
                 }
                 Opacity = 1;
                 double fps = _meter?.CurrentFps ?? -1;

@@ -143,6 +143,10 @@ namespace FrameX.Core
                     {
                         string copy = i.Str("Copy"), dest = i.Str("Path");
                         string bdir = Path.GetFullPath(Path.Combine(Dir, "files")).TrimEnd('\\') + "\\";
+                        // backup ก่อน 2.2 เก็บ path เต็มของโฟลเดอร์เดิม (Program Files\5M Optimizer\backups\files) — ไฟล์ถูกย้ายมาแล้ว ใช้ชื่อไฟล์เดียวกันในโฟลเดอร์ปัจจุบัน
+                        if (copy != null && !Path.GetFullPath(copy).StartsWith(bdir, StringComparison.OrdinalIgnoreCase)
+                            && (Path.GetDirectoryName(Path.GetFullPath(copy)) ?? "").EndsWith("\\backups\\files", StringComparison.OrdinalIgnoreCase))
+                            copy = Path.Combine(bdir, Path.GetFileName(copy));
                         if (copy == null || !Path.GetFullPath(copy).StartsWith(bdir, StringComparison.OrdinalIgnoreCase)) throw new FmoException("ไฟล์สำรองต้องอยู่ใน backups\\files");
                         if (!Ops.IsAllowedRestoreFile(dest)) throw new FmoException("ไม่อนุญาตให้กู้คืนไฟล์ไปที่ " + dest);
                         var fi = new FileInfo(dest);

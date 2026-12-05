@@ -41,7 +41,7 @@ namespace FrameX.Tweaks
             var fm = FiveM.Paths();
             string desk = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
             if (string.IsNullOrEmpty(desk) || !Directory.Exists(desk)) desk = Path.Combine(Fmo.Root, "logs");
-            string outp = Path.Combine(desk, $"5M-crash-report_{DateTime.Now:yyyyMMdd_HHmm}.zip");
+            string outp = Path.Combine(desk, $"FrameX-crash-report_{DateTime.Now:yyyyMMdd_HHmm}.zip");
             string tmp = outp + ".tmp";
             var notes = new StringBuilder();
             notes.AppendLine("รายงานจาก FrameX " + Installer.Version + " — " + DateTime.Now.ToString("yyyy-MM-dd HH:mm"));
@@ -83,7 +83,7 @@ namespace FrameX.Tweaks
 
                 try
                 {
-                    var mine = new DirectoryInfo(Path.Combine(Fmo.Root, "logs")).GetFiles("fmo_*.log").OrderByDescending(x => x.LastWriteTime).FirstOrDefault();
+                    var mine = new DirectoryInfo(Path.Combine(Fmo.Root, "logs")).GetFiles("*.log").Where(x => x.Name.StartsWith("framex_", StringComparison.OrdinalIgnoreCase) || x.Name.StartsWith("fmo_", StringComparison.OrdinalIgnoreCase)).OrderByDescending(x => x.LastWriteTime).FirstOrDefault();
                     if (mine != null) AddText(z, "logs/" + mine.Name, Tail(mine.FullName));
                 }
                 catch { }

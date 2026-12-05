@@ -75,7 +75,7 @@ namespace FrameX.Tweaks
         }
 
         // ---------------------------------------------------------------- kill background
-        private static readonly string[] Protected = { "csrss", "wininit", "winlogon", "lsass", "services", "smss", "svchost", "explorer", "dwm", "System", "Idle", "Registry", "fontdrvhost", "sihost", "ctfmon", "audiodg", "Discord", "steam", "steamwebhelper", "MsMpEng", "SecurityHealthService", "5M Optimizer" };
+        private static readonly string[] Protected = { "csrss", "wininit", "winlogon", "lsass", "services", "smss", "svchost", "explorer", "dwm", "System", "Idle", "Registry", "fontdrvhost", "sihost", "ctfmon", "audiodg", "Discord", "steam", "steamwebhelper", "MsMpEng", "SecurityHealthService", "FrameX", "5M Optimizer" };
 
         public static void KillBackground(IEnumerable<string> names)
         {

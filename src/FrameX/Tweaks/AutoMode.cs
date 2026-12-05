@@ -45,7 +45,7 @@ namespace FrameX.Tweaks
         }
 
         // ---------------------------------------------------------------- เปิดโปรแกรมเองเมื่อเปิดเครื่อง (ตัวเลือกของแอป ไม่ใช่ tweak — ไม่เก็บใน backup)
-        public const string TaskAutoStart = "5M Optimizer AutoStart";
+        public const string TaskAutoStart = "FrameX AutoStart";
 
         public static bool AutoStartEnabled
         {
@@ -105,7 +105,7 @@ namespace FrameX.Tweaks
         {
             if (!Fmo.IsInstalledCopy) { Fmo.Log("Auto mode ต้องรันจากโฟลเดอร์ติดตั้ง " + Fmo.InstallDir, LogLevel.ERR); return 1; }
             if (Fmo.UserMismatch()) { Fmo.Log("Auto mode: บัญชีที่รันไม่ตรงกับคนที่ log on — หยุดทำงาน", LogLevel.ERR); return 1; }
-            using (var mutex = new Mutex(true, "Global\\5MOptimizerWatch", out bool created))
+            using (var mutex = new Mutex(true, "Global\\FrameXWatch", out bool created))
             {
                 if (!created)
                 {
@@ -173,7 +173,7 @@ namespace FrameX.Tweaks
                                     // TrackOthers: จดภาระของโปรแกรมอื่นทุกวินาที ไว้หาว่าอะไรทำให้กระตุก (Stutter)
                                     if ((playStats || ap.Summary) && play == null) { try { play = new Sampler(procs[0].Id) { TrackOthers = playStats }; play.Start(); playStart = DateTime.Now; } catch { play = null; } }
                                     // วัด FPS ระหว่างเล่นเสมอเมื่อเก็บสรุปการเล่น (ประวัติ FPS) — ใช้ PresentMon (ETW, ไม่ inject เข้าเกม)
-                                    if ((playStats || ap.Summary) && meter == null) { try { meter = new FrameMeter("5MOWatch"); if (!meter.Start(procs[0].Id)) { meter.Dispose(); meter = null; } } catch { meter = null; } }
+                                    if ((playStats || ap.Summary) && meter == null) { try { meter = new FrameMeter("FrameXWatch"); if (!meter.Start(procs[0].Id)) { meter.Dispose(); meter = null; } } catch { meter = null; } }
                                     if (timerMs > 0 && useTimer) Booster.SetTimer(timerMs, false);
                                     if (p.Bool("KillBackground")) Booster.KillBackground(p.List("KillProcesses"));
                                     if (p.Bool("PurgeOnStart")) Booster.PurgeMemory(4);
@@ -202,7 +202,7 @@ namespace FrameX.Tweaks
                                 {
                                     play.Pid = procs[0].Id;   // เกมเปิดใหม่ (เปลี่ยน build) ระหว่างเล่น
                                     // PresentMon ผูกกับ pid เดิม (ปิดเองเมื่อ process จบ) -> เริ่มวัดตัวใหม่ ค่าสะสมเดิมหายแต่ไม่ผิด
-                                    if (meter != null) { meter.Dispose(); meter = new FrameMeter("5MOWatch"); if (!meter.Start(procs[0].Id)) { meter.Dispose(); meter = null; } }
+                                    if (meter != null) { meter.Dispose(); meter = new FrameMeter("FrameXWatch"); if (!meter.Start(procs[0].Id)) { meter.Dispose(); meter = null; } }
                                 }
                                 if (p.Bool("PurgeStandby") && (DateTime.Now - lastCheck).TotalSeconds >= Math.Max(2, p.Long("CheckIntervalSec")))
                                 {

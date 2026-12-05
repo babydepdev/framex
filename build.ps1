@@ -14,7 +14,7 @@ $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'; $env:DOTNET_NOLOGO = '1'
 $proj = Join-Path $root 'src\FrameX\FrameX.csproj'
 & $dotnet build $proj -c Release -nologo -v q
 if ($LASTEXITCODE -ne 0) { throw "build ล้มเหลว (exit $LASTEXITCODE)" }
-$exe = Join-Path $root 'src\FrameX\bin\Release\net48\5M Optimizer.exe'
+$exe = Join-Path $root 'src\FrameX\bin\Release\net48\FrameX.exe'
 $dist = Join-Path $root 'dist'
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
 $out = Join-Path $dist 'FrameX-Setup.exe'
