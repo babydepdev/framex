@@ -20,7 +20,10 @@ namespace FrameX.Ui
     public sealed class InputOverlaySettings
     {
         public bool Enabled;
-        public string Layout = "full";          // full = ฝั่งซ้ายเต็ม · compact = ย่อสำหรับ FiveM
+        public string Layout = "full";          // full = ฝั่งซ้ายเต็ม · compact = ย่อสำหรับ FiveM · custom = เลือกปุ่มเอง
+        public List<string> Keys = new List<string>(InputOverlayWindow.CompactKeys);   // ปุ่มที่เลือกเอง (Layout = custom)
+        public bool ShowMouse = true;
+        public bool ShowBg = true;              // กรอบพื้นหลังสีเข้มรอบปุ่ม (ปิด = เหลือแต่ปุ่มลอย ๆ)
         public string Corner = "BR";            // TL / TR / BL / BR / Custom
         public double X = double.NaN, Y = double.NaN;   // ตำแหน่งที่ลากเอง (DIP) ใช้เมื่อ Corner = Custom
         public double Scale = 1.0;
@@ -28,6 +31,7 @@ namespace FrameX.Ui
         public string PressColor = DefaultColor;
         public bool Chroma;                     // พื้นเขียวทึบสำหรับ chroma key ใน OBS
         public bool HideChat = true;            // กด T แล้วไม่แสดงปุ่มจนกว่าจะ Enter/Esc
+        public bool Always;                     // แสดงตลอดเวลา ไม่ต้องเปิด FiveM / ไม่ต้องให้เกมอยู่หน้าสุด
 
         public const string DefaultColor = "#FF3B3B";
         public static readonly string[] Corners = { "TL", "TR", "BL", "BR", "Custom" };
@@ -38,7 +42,12 @@ namespace FrameX.Ui
             var s = new InputOverlaySettings();
             if (!(raw is JObj o)) return s;
             s.Enabled = P.ToBool(o["Enabled"]);
-            s.Layout = o.Str("Layout") == "compact" ? "compact" : "full";
+            string lay = o.Str("Layout");
+            s.Layout = lay == "compact" || lay == "custom" ? lay : "full";
+            if (o["Keys"] is List<object> ks)
+                s.Keys = ks.Select(k => Convert.ToString(k, CultureInfo.InvariantCulture)).Where(InputOverlayWindow.IsKnownKey).Distinct().ToList();
+            s.ShowMouse = !o.Contains("ShowMouse") || o["ShowMouse"] == null || P.ToBool(o["ShowMouse"]);
+            s.ShowBg = !o.Contains("ShowBg") || o["ShowBg"] == null || P.ToBool(o["ShowBg"]);
             string c = o.Str("Corner");
             s.Corner = Corners.Contains(c) ? c : "BR";
             s.X = Json.Num(o["X"], double.NaN); s.Y = Json.Num(o["Y"], double.NaN);
@@ -49,6 +58,7 @@ namespace FrameX.Ui
             s.PressColor = Regex.IsMatch(col, "^#[0-9A-Fa-f]{6}$") ? col.ToUpperInvariant() : DefaultColor;
             s.Chroma = P.ToBool(o["Chroma"]);
             s.HideChat = !o.Contains("HideChat") || o["HideChat"] == null || P.ToBool(o["HideChat"]);
+            s.Always = P.ToBool(o["Always"]);
             return s;
         }
 
@@ -57,7 +67,8 @@ namespace FrameX.Ui
             var o = new JObj
             {
                 ["Enabled"] = Enabled, ["Layout"] = Layout, ["Corner"] = Corner, ["Scale"] = Scale, ["Opacity"] = Opacity,
-                ["PressColor"] = PressColor, ["Chroma"] = Chroma, ["HideChat"] = HideChat
+                ["PressColor"] = PressColor, ["Chroma"] = Chroma, ["HideChat"] = HideChat, ["Always"] = Always,
+                ["Keys"] = Keys.Cast<object>().ToList(), ["ShowMouse"] = ShowMouse, ["ShowBg"] = ShowBg
             };
             if (!double.IsNaN(X) && !double.IsNaN(Y)) { o["X"] = Math.Round(X); o["Y"] = Math.Round(Y); }
             return o;
@@ -102,10 +113,41 @@ namespace FrameX.Ui
             new K("Ctrl", "Ctrl", 0, 4, 1.25), new K("Win", "Win", 1.25, 4, 1.25), new K("Alt", "Alt", 2.5, 4, 1.25), new K("Space", "Space", 3.75, 4, 3.5),
         };
 
+        /// <summary>คีย์บอร์ดทั้งแผง (ตำแหน่งจริง) — ใช้กับ "เลือกปุ่มเอง" แล้ววาดเฉพาะปุ่มที่เลือก</summary>
+        public static readonly (string id, string label, double x, double y, double w, double h)[] FullBoard = BuildFull();
+
+        private static (string, string, double, double, double, double)[] BuildFull()
+        {
+            var l = new List<(string, string, double, double, double, double)>();
+            void A(string id, string label, double x, double y, double w, double h = 1) => l.Add((id, label, x, y, w, h));
+            void Row(double x, double y, params string[] ids) { foreach (var id in ids) { A(id, id, x, y, 1, 1); x += 1; } }
+            A("Esc", "Esc", 0, 0, 1);
+            for (int i = 1; i <= 12; i++) A("F" + i, "F" + i, 1 + i + (i > 4 ? 0.5 : 0) + (i > 8 ? 0.5 : 0), 0, 1);
+            Row(0, 1.25, "`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="); A("Back", "⌫", 13, 1.25, 2);
+            A("Tab", "Tab", 0, 2.25, 1.5); Row(1.5, 2.25, "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]"); A("\\", "\\", 13.5, 2.25, 1.5);
+            A("Caps", "Caps", 0, 3.25, 1.75); Row(1.75, 3.25, "A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'"); A("Enter", "Enter", 12.75, 3.25, 2.25);
+            A("Shift", "Shift", 0, 4.25, 2.25); Row(2.25, 4.25, "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/"); A("RShift", "Shift", 12.25, 4.25, 2.75);
+            A("Ctrl", "Ctrl", 0, 5.25, 1.25); A("Win", "Win", 1.25, 5.25, 1.25); A("Alt", "Alt", 2.5, 5.25, 1.25); A("Space", "Space", 3.75, 5.25, 6.25);
+            A("RAlt", "Alt", 10, 5.25, 1.25); A("RWin", "Win", 11.25, 5.25, 1.25); A("Menu", "☰", 12.5, 5.25, 1.25); A("RCtrl", "Ctrl", 13.75, 5.25, 1.25);
+            A("Ins", "Ins", 15.5, 1.25, 1); A("Home", "Home", 16.5, 1.25, 1); A("PgUp", "PgUp", 17.5, 1.25, 1);
+            A("Del", "Del", 15.5, 2.25, 1); A("End", "End", 16.5, 2.25, 1); A("PgDn", "PgDn", 17.5, 2.25, 1);
+            A("Up", "↑", 16.5, 4.25, 1); A("Left", "←", 15.5, 5.25, 1); A("Down", "↓", 16.5, 5.25, 1); A("Right", "→", 17.5, 5.25, 1);
+            // PrtSc / ScrLk / Pause เหนือชุด Ins–PgDn
+            A("PrtSc", "PrtSc", 15.5, 0, 1); A("ScrLk", "ScrLk", 16.5, 0, 1); A("Pause", "Pause", 17.5, 0, 1);
+            // numpad
+            A("NumLock", "Num", 19, 1.25, 1); A("Num/", "/", 20, 1.25, 1); A("Num*", "*", 21, 1.25, 1); A("Num-", "-", 22, 1.25, 1);
+            A("Num7", "7", 19, 2.25, 1); A("Num8", "8", 20, 2.25, 1); A("Num9", "9", 21, 2.25, 1); A("Num+", "+", 22, 2.25, 1, 2);
+            A("Num4", "4", 19, 3.25, 1); A("Num5", "5", 20, 3.25, 1); A("Num6", "6", 21, 3.25, 1);
+            A("Num1", "1", 19, 4.25, 1); A("Num2", "2", 20, 4.25, 1); A("Num3", "3", 21, 4.25, 1); A("NumEnter", "⏎", 22, 4.25, 1, 2);
+            A("Num0", "0", 19, 5.25, 2); A("Num.", ".", 21, 5.25, 1);
+            return l.ToArray();
+        }
+
+        public static bool IsKnownKey(string id) => id != null && FullBoard.Any(k => k.id == id);
+
         /// <summary>ชุดย่อสำหรับ FiveM: เดิน/วิ่ง/หมอบ/กระโดด + ปุ่มใช้บ่อย + 1–5</summary>
         public static readonly HashSet<string> CompactKeys = new HashSet<string> { "W", "A", "S", "D", "Shift", "Ctrl", "Space", "E", "F", "G", "X", "R", "1", "2", "3", "4", "5" };
 
-        private const double KbWidth = 7.25, KbRows = 5;
 
         private InputOverlaySettings _s;
         private readonly RawInput.ChatGate _gate = new RawInput.ChatGate();
@@ -182,19 +224,29 @@ namespace FrameX.Ui
             double lum = 0.299 * pc.R + 0.587 * pc.G + 0.114 * pc.B;
             _pressText = lum > 160 ? Solid(0xFF, 0x10, 0x10, 0x14) : Brushes.White;
             // พื้นเขียว chroma: ปุ่มต้องทึบ ไม่งั้นสีเขียวทะลุปุ่มแล้ว key ออกไม่สะอาด
-            _idle = _s.Chroma ? Solid(0xFF, 0x22, 0x24, 0x2C) : Solid(0x66, 0x20, 0x22, 0x2A);
+            _idle = _s.Chroma ? Solid(0xFF, 0x22, 0x24, 0x2C) : _s.ShowBg ? Solid(0x66, 0x20, 0x22, 0x2A) : Solid(0xA0, 0x1A, 0x1C, 0x22);   // ไม่มีพื้นหลัง: ปุ่มทึบขึ้นให้มองเห็นบนฉากเกม
             _idleText = Solid(0xE6, 0xFF, 0xFF, 0xFF);
             var rim = _s.Chroma ? Solid(0xFF, 0x44, 0x46, 0x50) : Solid(0x40, 0xFF, 0xFF, 0xFF);
 
-            var keys = _s.Layout == "compact" ? Keyboard.Where(k => CompactKeys.Contains(k.Id)).ToArray() : Keyboard;
-            double minX = keys.Min(k => k.X);
-            _kb = new Canvas { Width = (KbWidth - minX) * u, Height = KbRows * u };
+            K[] keys;
+            if (_s.Layout == "custom")
+            {
+                var pick = new HashSet<string>(_s.Keys ?? new List<string>());
+                keys = FullBoard.Where(k => pick.Contains(k.id)).Select(k => new K(k.id, k.label, k.x, k.y, k.w) { H = k.h }).ToArray();
+            }
+            else keys = _s.Layout == "compact" ? Keyboard.Where(k => CompactKeys.Contains(k.Id)).ToArray() : Keyboard;
+            // วาดเฉพาะกรอบที่มีปุ่ม (ตัดที่ว่างรอบ ๆ ออก)
+            double minX = keys.Length > 0 ? keys.Min(k => k.X) : 0, minY = keys.Length > 0 ? keys.Min(k => k.Y) : 0;
+            double kbW = keys.Length > 0 ? keys.Max(k => k.X + k.W) - minX : 0, kbH = keys.Length > 0 ? keys.Max(k => k.Y + k.H) - minY : 0;
+            _kb = new Canvas { Width = kbW * u, Height = kbH * u };
             foreach (var k in keys)
-                _kb.Children.Add(Key(k.Id, k.Label, (k.X - minX) * u, k.Y * u, k.W * u - gap, k.H * u - gap, 6 * _s.Scale, 12.5 * _s.Scale, rim));
+                _kb.Children.Add(Key(k.Id, k.Label, (k.X - minX) * u, (k.Y - minY) * u, k.W * u - gap, k.H * u - gap, 6 * _s.Scale, (k.Label.Length > 4 ? 9.5 : k.Label.Length > 3 ? 11 : 12.5) * _s.Scale, rim));
 
             // เมาส์: ปุ่มซ้าย/ขวา, ลูกกลิ้ง (ขึ้น/กด/ลง), ตัวเมาส์, ปุ่มข้าง X2 (บน) / X1 (ล่าง)
-            var ms = new Canvas { Width = 3.0 * u, Height = KbRows * u };
-            double mx = 0.55 * u, my = (KbRows - 3.7) * u, r = 0.9 * u;
+            double mh = Math.Max(kbH, 3.75);
+            var ms = new Canvas { Width = 3.35 * u, Height = mh * u, Visibility = _s.ShowMouse ? Visibility.Visible : Visibility.Collapsed };
+            _kb.VerticalAlignment = VerticalAlignment.Center;   // คีย์บอร์ดกับเมาส์อยู่กึ่งกลางแนวตั้งเดียวกัน
+            double mx = 0.9 * u, my = (mh - 3.7) / 2 * u, r = 0.9 * u;   // เว้นห่างจากคีย์บอร์ด + เมาส์อยู่กึ่งกลางแนวตั้ง
             ms.Children.Add(Key("MLeft", "L", mx, my, 0.95 * u, 1.55 * u, 0, 11 * _s.Scale, rim, new CornerRadius(r, 3, 3, 3)));
             ms.Children.Add(Key("MRight", "R", mx + 1.45 * u, my, 0.95 * u, 1.55 * u, 0, 11 * _s.Scale, rim, new CornerRadius(3, r, 3, 3)));
             ms.Children.Add(Key("WheelUp", "▴", mx + 1.0 * u, my + 0.05 * u, 0.4 * u, 0.45 * u, 4 * _s.Scale, 10 * _s.Scale, rim));
@@ -210,8 +262,9 @@ namespace FrameX.Ui
             _panel = new Border
             {
                 Child = row, CornerRadius = new CornerRadius(_s.Chroma ? 0 : 12 * _s.Scale), Padding = new Thickness(9 * _s.Scale, 9 * _s.Scale, 9 * _s.Scale, 6 * _s.Scale),
-                Background = _s.Chroma ? Solid(0xFF, 0x00, 0xFF, 0x00) : Solid(0x80, 0x10, 0x12, 0x18),
-                BorderBrush = _s.Chroma ? null : Solid(0x30, 0xFF, 0xFF, 0xFF), BorderThickness = new Thickness(_s.Chroma ? 0 : 1)
+                // พื้นเขียว chroma ต้องมีเสมอ (ใช้ key ใน OBS) · ปิดพื้นหลัง = โปร่งใส ไม่มีกรอบ
+                Background = _s.Chroma ? Solid(0xFF, 0x00, 0xFF, 0x00) : _s.ShowBg ? Solid(0x80, 0x10, 0x12, 0x18) : Brushes.Transparent,
+                BorderBrush = _s.Chroma || !_s.ShowBg ? null : Solid(0x30, 0xFF, 0xFF, 0xFF), BorderThickness = new Thickness(_s.Chroma || !_s.ShowBg ? 0 : 1)
             };
             _root = new Grid();
             _root.Children.Add(_panel);
@@ -251,9 +304,11 @@ namespace FrameX.Ui
         {
             if (!_shown || _arranging) return;
             // เช็กหน้าต่างหน้าสุดทุกครั้ง: ปุ่มที่กดในแอปอื่น (browser / Discord) ไม่แสดงและไม่ถูกนับ
-            if (!IsGameForeground(GetForegroundWindow())) { _fgGame = false; Refresh(); return; }
+            // (ยกเว้นผู้ใช้เลือก "แสดงตลอดเวลา" — ซ่อนตอนพิมพ์แชทยังนับเฉพาะตอนอยู่ในเกม)
+            bool inGame = IsGameForeground(GetForegroundWindow());
+            if (!inGame && !_s.Always) { _fgGame = false; Refresh(); return; }
             bool mouse = key == "MLeft" || key == "MRight" || key == "MMid" || key == "X1" || key == "X2" || key == "WheelUp" || key == "WheelDown";
-            if (!mouse)
+            if (!mouse && inGame)
             {
                 _gate.Enabled = _s.HideChat;
                 bool was = _gate.Hidden;
@@ -309,7 +364,7 @@ namespace FrameX.Ui
 
         private void Refresh()
         {
-            bool show = _arranging || (_gamePids.Count > 0 && _fgGame);
+            bool show = _arranging || _s.Always || (_gamePids.Count > 0 && _fgGame);
             if (!show && _shown) { ClearAll(); }
             _shown = show;
             Opacity = !show ? 0 : _s.Chroma || _arranging ? 1 : _s.Opacity;
@@ -399,17 +454,23 @@ namespace FrameX.Ui
         public InputOverlayDialog(Window owner, InputOverlaySettings s, Action changed, Action arrange)
         {
             _s = s; _changed = changed; _arrange = arrange;
-            Dlg.Setup(this, owner, "แถบปุ่มกด", 640, 760);
+            Dlg.Setup(this, owner, "แถบปุ่มกด", 820, 800);
             var dp = new DockPanel { Margin = new Thickness(22, 4, 22, 20) };
-            var head = Dlg.Header("แถบปุ่มกด (Input overlay)", "แสดงคีย์บอร์ดฝั่งซ้าย + เมาส์มุมจอระหว่างเล่น ให้คลิปที่อัดเห็นปุ่มที่กด · ไม่เก็บ/ไม่ส่งปุ่มที่กดไปไหน แค่วาดบนจอ");
+            var head = Dlg.Header("แถบปุ่มกด (Input overlay)", "แสดงปุ่มคีย์บอร์ด + เมาส์มุมจอระหว่างเล่น ให้คลิปที่อัดเห็นปุ่มที่กด · ไม่เก็บ/ไม่ส่งปุ่มที่กดไปไหน แค่วาดบนจอ");
             DockPanel.SetDock(head, Dock.Top); dp.Children.Add(head);
             var close = new Button { Content = "ปิด", MinWidth = 90, IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
             close.Click += (o, e) => Close();
             DockPanel.SetDock(close, Dock.Bottom); dp.Children.Add(close);
 
             var sp = new StackPanel { Margin = new Thickness(4, 0, 6, 0) };
-            sp.Children.Add(Seg("ชุดปุ่ม", s.Layout, v => s.Layout = v, ("full", "ฝั่งซ้ายเต็ม"), ("compact", "ย่อสำหรับ FiveM")));
+            var picker = Picker();
+            picker.Visibility = s.Layout == "custom" ? Visibility.Visible : Visibility.Collapsed;
+            sp.Children.Add(Seg("ชุดปุ่ม", s.Layout, v => { s.Layout = v; picker.Visibility = v == "custom" ? Visibility.Visible : Visibility.Collapsed; },
+                ("full", "ฝั่งซ้ายเต็ม"), ("compact", "ย่อสำหรับ FiveM"), ("custom", "เลือกปุ่มเอง")));
             sp.Children.Add(Hint("ย่อ = W A S D · Shift · Ctrl · Space · E F G X R · 1–5"));
+            sp.Children.Add(picker);
+            sp.Children.Add(Check("พื้นหลัง", "กรอบสีเข้มรอบปุ่ม — ปิดแล้วเหลือแต่ปุ่มลอยบนจอ (โหมดพื้นเขียว OBS ยังมีพื้นเขียวเสมอ)", s.ShowBg, v => s.ShowBg = v));
+            sp.Children.Add(Check("แสดงเมาส์", "ปุ่มซ้าย / ขวา / กลาง, ลูกกลิ้ง และปุ่มข้าง 4 / 5", s.ShowMouse, v => s.ShowMouse = v));
             var pos = Seg("ตำแหน่ง", s.Corner, v => s.Corner = v, ("TL", "ซ้ายบน"), ("TR", "ขวาบน"), ("BL", "ซ้ายล่าง"), ("BR", "ขวาล่าง"));
             var drag = new Button { Content = "ลากจัดตำแหน่งเอง…", Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, FontSize = 12.5 };
             drag.Click += (o, e) => _arrange?.Invoke();
@@ -418,6 +479,7 @@ namespace FrameX.Ui
             sp.Children.Add(Seg("ขนาด", Fmt(s.Scale), v => s.Scale = double.Parse(v, CultureInfo.InvariantCulture), ("0.8", "เล็ก"), ("1", "กลาง"), ("1.25", "ใหญ่"), ("1.5", "ใหญ่มาก")));
             sp.Children.Add(Seg("ความทึบ", Fmt(s.Opacity), v => s.Opacity = double.Parse(v, CultureInfo.InvariantCulture), ("0.4", "40%"), ("0.6", "60%"), ("0.85", "85%"), ("1", "100%")));
             sp.Children.Add(Seg("สีตอนกด", s.PressColor, v => s.PressColor = v, ("#FF3B3B", "แดง"), ("#3BA7FF", "ฟ้า"), ("#3BE37C", "เขียว"), ("#FFD45C", "เหลือง"), ("#FFFFFF", "ขาว")));
+            sp.Children.Add(Check("แสดงตลอดเวลา", "ขึ้นบนจอตลอดแม้ไม่ได้เปิด FiveM หรือสลับไปแอปอื่น — ปุ่มที่พิมพ์ในแอปอื่น (เช่น รหัสผ่าน / แชท Discord) จะเห็นบนจอด้วย ระวังตอนสตรีมหรืออัดทั้งจอ", s.Always, v => s.Always = v));
             sp.Children.Add(Check("ซ่อนตอนพิมพ์แชท", "กด T (เปิดแชท) แล้วหยุดแสดงปุ่มคีย์บอร์ด จนกว่าจะกด Enter หรือ Esc — เมาส์ยังแสดง", s.HideChat, v => s.HideChat = v));
             sp.Children.Add(Check("พื้นเขียวสำหรับ OBS (chroma key)", "พื้นหลังเขียวทึบ ใช้กับ Window Capture + Chroma Key ใน OBS — ระหว่างเล่นจะเห็นกล่องเขียวบนจอด้วย", s.Chroma, v => s.Chroma = v));
 
@@ -433,6 +495,56 @@ namespace FrameX.Ui
             dp.Children.Add(new ScrollViewer { Content = sp, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
             Glass.Chrome(this, dp, Title, resizable: true);
         }
+
+        /// <summary>คีย์บอร์ดจำลองทั้งแผง — กดปุ่มเพื่อเลือก/เอาออก (มีผลทันที)</summary>
+        private FrameworkElement Picker()
+        {
+            const double u = 30;
+            var on = Theme.Accent; var off = Solid(0x26, 0xFF, 0xFF, 0xFF);
+            var cv = new Canvas { Width = 23 * u, Height = 6.25 * u };
+            foreach (var k in InputOverlayWindow.FullBoard)
+            {
+                string id = k.id;
+                var t = new TextBlock { Text = k.label, FontSize = k.label.Length > 4 ? 8.5 : k.label.Length > 3 ? 9.5 : 11, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                var b = new Border
+                {
+                    Width = k.w * u - 3, Height = k.h * u - 3, CornerRadius = new CornerRadius(5), Child = t, Cursor = Cursors.Hand,
+                    Background = _s.Keys.Contains(id) ? on : off, BorderBrush = Solid(0x40, 0xFF, 0xFF, 0xFF), BorderThickness = new Thickness(1),
+                    ToolTip = id
+                };
+                System.Windows.Automation.AutomationProperties.SetName(b, "ปุ่ม " + id);
+                b.MouseLeftButtonUp += (o, e) =>
+                {
+                    if (!_s.Keys.Remove(id)) _s.Keys.Add(id);
+                    b.Background = _s.Keys.Contains(id) ? on : off;
+                    _changed?.Invoke();
+                };
+                Canvas.SetLeft(b, k.x * u); Canvas.SetTop(b, k.y * u);
+                cv.Children.Add(b);
+            }
+            var sp = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+            sp.Children.Add(new Viewbox { Child = cv, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left });
+            var row = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+            void Preset(string label, IEnumerable<string> ids)
+            {
+                var btn = new Button { Content = label, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 4), FontSize = 12 };
+                btn.Click += (o, e) =>
+                {
+                    _s.Keys = ids.ToList();
+                    foreach (var b in cv.Children.OfType<Border>()) b.Background = _s.Keys.Contains((string)b.ToolTip) ? on : off;
+                    _changed?.Invoke();
+                };
+                row.Children.Add(btn);
+            }
+            Preset("เริ่มจากชุดย่อ FiveM", InputOverlayWindow.CompactKeys);
+            Preset("ฝั่งซ้ายทั้งหมด", new[] { "Esc", "1", "2", "3", "4", "5", "Tab", "Q", "W", "E", "R", "T", "Caps", "A", "S", "D", "F", "G", "Shift", "Z", "X", "C", "V", "B", "Ctrl", "Win", "Alt", "Space" });
+            Preset("ล้างทั้งหมด", new string[0]);
+            sp.Children.Add(row);
+            sp.Children.Add(Hint("กดปุ่มบนคีย์บอร์ดจำลองเพื่อเพิ่ม/เอาออก (สีแดง = แสดง) · แถบจะวาดตามตำแหน่งจริงบนคีย์บอร์ด"));
+            return sp;
+        }
+
+        private static SolidColorBrush Solid(byte a, byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromArgb(a, r, g, b)); x.Freeze(); return x; }
 
         private static string Fmt(double d) => d.ToString("0.##", CultureInfo.InvariantCulture);
 
