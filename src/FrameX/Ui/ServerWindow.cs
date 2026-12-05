@@ -8,7 +8,7 @@ using FrameX.Tweaks;
 
 namespace FrameX.Ui
 {
-    /// <summary>เซิร์ฟที่บันทึกไว้: กดเล่น = ตั้งกราฟิกตามเซิร์ฟแล้วเข้าเลย / สร้างทางลัดบน Desktop</summary>
+    /// <summary>เซิร์ฟเวอร์ที่บันทึกไว้: กดเล่น = ตั้งกราฟิกตามเซิร์ฟเวอร์แล้วเข้าเลย / สร้างทางลัดบน Desktop</summary>
     public sealed class ServerWindow : Window
     {
         private readonly StackPanel _sp = new StackPanel { Margin = new Thickness(0, 0, 6, 0) };
@@ -20,12 +20,12 @@ namespace FrameX.Ui
         public ServerWindow(Window owner, Action<ServerProfile> play)
         {
             _play = play;
-            Dlg.Setup(this, owner, "เซิร์ฟของฉัน", 760, 640);
+            Dlg.Setup(this, owner, "เซิร์ฟเวอร์ของฉัน", 760, 640);
             var dp = new DockPanel { Margin = new Thickness(22, 4, 22, 20) };
-            var head = Dlg.Header("เซิร์ฟของฉัน", "บันทึกเซิร์ฟที่เล่นบ่อยพร้อมกราฟิกที่เหมาะกับเซิร์ฟนั้น · กด เล่น = ตั้งกราฟิกให้แล้วเข้าเซิร์ฟทันที (ต้องปิดเกมก่อนถึงจะเปลี่ยนกราฟิกได้)");
+            var head = Dlg.Header("เซิร์ฟเวอร์ของฉัน", "บันทึกเซิร์ฟเวอร์ที่เล่นบ่อยพร้อมกราฟิกที่เหมาะกับเซิร์ฟเวอร์นั้น · กด เล่น = ตั้งกราฟิกให้แล้วเข้าเซิร์ฟเวอร์ทันที (ต้องปิดเกมก่อนถึงจะเปลี่ยนกราฟิกได้)");
             DockPanel.SetDock(head, Dock.Top); dp.Children.Add(head);
 
-            // ฟอร์มเพิ่มเซิร์ฟ
+            // ฟอร์มเพิ่มเซิร์ฟเวอร์
             var form = new Grid();
             form.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             form.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.2, GridUnitType.Star) });
@@ -50,7 +50,7 @@ namespace FrameX.Ui
                 return s;
             }
             form.Children.Add(Lbl("ชื่อ", name, 0));
-            form.Children.Add(Lbl("รหัสเซิร์ฟ (cfx.re/join/… หรือ IP:port)", code, 1));
+            form.Children.Add(Lbl("รหัสเซิร์ฟเวอร์ (cfx.re/join/… หรือ IP:port)", code, 1));
             form.Children.Add(Lbl("กราฟิก", gfx, 2));
             add.VerticalAlignment = VerticalAlignment.Bottom; Grid.SetColumn(add, 3); form.Children.Add(add);
             var formCard = Glass.Card(form, new Thickness(0, 0, 0, 12), 16, 0x0C); formCard.Padding = new Thickness(14, 11, 14, 12);
@@ -60,10 +60,10 @@ namespace FrameX.Ui
             add.Click += (s, e) =>
             {
                 string n = ServerProfiles.CleanName(name.Text), c = ServerProfiles.NormalizeCode(code.Text);
-                if (n == "") { ThaiBox.Show(this, "ใส่ชื่อเซิร์ฟก่อน", Fmo.Brand, MessageBoxButton.OK, MessageBoxImage.Warning); return; }
-                if (c == null) { ThaiBox.Show(this, "รหัสเซิร์ฟไม่ถูกต้อง — ใช้ cfx.re/join/xxxxxx (ดูได้ในหน้าเซิร์ฟของ FiveM) หรือ IP:port", Fmo.Brand, MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+                if (n == "") { ThaiBox.Show(this, "ใส่ชื่อเซิร์ฟเวอร์ก่อน", Fmo.Brand, MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+                if (c == null) { ThaiBox.Show(this, "รหัสเซิร์ฟเวอร์ไม่ถูกต้อง — ใช้ cfx.re/join/xxxxxx (ดูได้ในหน้าเซิร์ฟเวอร์ของ FiveM) หรือ IP:port", Fmo.Brand, MessageBoxButton.OK, MessageBoxImage.Warning); return; }
                 if (_list.Any(x => x.Name.Equals(n, StringComparison.OrdinalIgnoreCase)) &&
-                    ThaiBox.Show(this, $"มีเซิร์ฟชื่อ '{n}' อยู่แล้ว — แทนที่ด้วยรหัส/กราฟิกใหม่?", Fmo.Brand, MessageBoxButton.YesNo, MessageBoxImage.Question, "แทนที่", "ยกเลิก") != MessageBoxResult.Yes) return;
+                    ThaiBox.Show(this, $"มีเซิร์ฟเวอร์ชื่อ '{n}' อยู่แล้ว — แทนที่ด้วยรหัส/กราฟิกใหม่?", Fmo.Brand, MessageBoxButton.YesNo, MessageBoxImage.Question, "แทนที่", "ยกเลิก") != MessageBoxResult.Yes) return;
                 _list.RemoveAll(x => x.Name.Equals(n, StringComparison.OrdinalIgnoreCase));
                 _list.Add(new ServerProfile { Name = n, Code = c, Graphics = (string)((ComboBoxItem)gfx.SelectedItem).Tag });
                 Persist(); name.Text = code.Text = ""; Reload();
@@ -74,7 +74,7 @@ namespace FrameX.Ui
             DockPanel.SetDock(close, Dock.Bottom); dp.Children.Add(close);
             dp.Children.Add(new ScrollViewer { Content = _sp, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
             Glass.Chrome(this, dp, null, resizable: true);
-            // ระหว่างหน้าหลักทำงาน (เช่น กำลังตั้งกราฟิก + เข้าเซิร์ฟ) ปุ่มในรายการกดไม่ได้
+            // ระหว่างหน้าหลักทำงาน (เช่น กำลังตั้งกราฟิก + เข้าเซิร์ฟเวอร์) ปุ่มในรายการกดไม่ได้
             if (owner is MainWindow mw)
             {
                 Action<bool, string> h = (b, msg) => { _sp.IsEnabled = !b; Cursor = b ? System.Windows.Input.Cursors.AppStarting : null; };
@@ -85,7 +85,7 @@ namespace FrameX.Ui
             Reload();
         }
 
-        /// <summary>FPS เป้าหมาย: ลดกราฟิกของแต่ละเซิร์ฟให้เองทีละขั้นจนถึงเป้า (วัดผลจากการเล่นจริงใน Auto mode)</summary>
+        /// <summary>FPS เป้าหมาย: ลดกราฟิกของแต่ละเซิร์ฟเวอร์ให้เองทีละขั้นจนถึงเป้า (วัดผลจากการเล่นจริงใน Auto mode)</summary>
         private UIElement TuneCard()
         {
             var s = AutoTune.Load();
@@ -98,7 +98,7 @@ namespace FrameX.Ui
             txt.Children.Add(on);
             txt.Children.Add(new TextBlock
             {
-                Text = "หลังเล่นเซิร์ฟที่ตั้งกราฟิกไว้ ถ้า FPS เฉลี่ยต่ำกว่าเป้า จะลดกราฟิกของเซิร์ฟนั้นลง 1 ขั้น (Balanced → Competitive → FPS) แล้ววัดผลรอบถัดไป — ไม่ดีขึ้นจะคืนค่าเดิมเอง · ต้องเปิด Auto mode + PresentMon และเข้าเซิร์ฟด้วยปุ่ม เล่น",
+                Text = "หลังเล่นเซิร์ฟเวอร์ที่ตั้งกราฟิกไว้ ถ้า FPS เฉลี่ยต่ำกว่าเป้า จะลดกราฟิกของเซิร์ฟเวอร์นั้นลง 1 ขั้น (Balanced → Competitive → FPS) แล้ววัดผลรอบถัดไป — ไม่ดีขึ้นจะคืนค่าเดิมเอง · ต้องเปิด Auto mode + PresentMon และเข้าเซิร์ฟเวอร์ด้วยปุ่ม เล่น",
                 Foreground = Theme.Muted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 12, 0)
             });
             Grid.SetColumn(txt, 0); g.Children.Add(txt);
@@ -124,13 +124,13 @@ namespace FrameX.Ui
         private void Persist()
         {
             try { ServerProfiles.Save(_list); }
-            catch (Exception e) { Fmo.Log("บันทึกรายชื่อเซิร์ฟไม่ได้: " + e.Message, LogLevel.ERR); }
+            catch (Exception e) { Fmo.Log("บันทึกรายชื่อเซิร์ฟเวอร์ไม่ได้: " + e.Message, LogLevel.ERR); }
         }
 
         private void Reload()
         {
             _sp.Children.Clear();
-            if (_list.Count == 0) _sp.Children.Add(new TextBlock { Text = "ยังไม่มีเซิร์ฟที่บันทึกไว้ — เพิ่มด้านบน", Foreground = Theme.Muted, Margin = new Thickness(4) });
+            if (_list.Count == 0) _sp.Children.Add(new TextBlock { Text = "ยังไม่มีเซิร์ฟเวอร์ที่บันทึกไว้ — เพิ่มด้านบน", Foreground = Theme.Muted, Margin = new Thickness(4) });
             foreach (var p in _list.OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase))
             {
                 var g = new Grid();
@@ -149,13 +149,13 @@ namespace FrameX.Ui
 
                 var btns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
                 var play = new Button { Content = "▶ เล่น", Style = (Style)Theme.Dict["AccentButton"], Margin = new Thickness(0, 0, 6, 0), MinWidth = 80 };
-                var lnk = new Button { Content = "ทางลัด", Margin = new Thickness(0, 0, 6, 0), ToolTip = "สร้างไอคอนบน Desktop — ดับเบิลคลิกเข้าเซิร์ฟนี้ได้เลย" };
+                var lnk = new Button { Content = "ทางลัด", Margin = new Thickness(0, 0, 6, 0), ToolTip = "สร้างไอคอนบน Desktop — ดับเบิลคลิกเข้าเซิร์ฟเวอร์นี้ได้เลย" };
                 var del = new Button { Content = "ลบ" };
                 var cur = p;
                 Button re = null;
                 if (tune != null)
                 {
-                    re = new Button { Content = "ปรับใหม่", Margin = new Thickness(0, 0, 6, 0), ToolTip = "ล้างผลการปรับ FPS เป้าหมายของเซิร์ฟนี้ แล้วเริ่มวัด/ปรับใหม่จากกราฟิกปัจจุบัน" };
+                    re = new Button { Content = "ปรับใหม่", Margin = new Thickness(0, 0, 6, 0), ToolTip = "ล้างผลการปรับ FPS เป้าหมายของเซิร์ฟเวอร์นี้ แล้วเริ่มวัด/ปรับใหม่จากกราฟิกปัจจุบัน" };
                     re.Click += (s, e) => { AutoTune.Reset(cur.Name); Reload(); };
                 }
                 play.Click += (s, e) => _play?.Invoke(cur);

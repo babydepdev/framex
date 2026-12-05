@@ -73,7 +73,7 @@ namespace FrameX.Core
         }
     }
 
-    /// <summary>ลบไฟล์อย่างปลอดภัย: ไม่ลบ root ไดรฟ์ / โฟลเดอร์ระบบ / โปรไฟล์ผู้ใช้ และไม่ตาม junction/symlink</summary>
+    /// <summary>ลบไฟล์อย่างปลอดภัย: ไม่ลบ root ไดรฟ์ / โฟลเดอร์ระบบ / โพรไฟล์ผู้ใช้ และไม่ตาม junction/symlink</summary>
     public static class SafeDelete
     {
         [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]

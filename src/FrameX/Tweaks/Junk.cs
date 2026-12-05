@@ -186,7 +186,7 @@ namespace FrameX.Tweaks
                 new Category
                 {
                     Id = "fivemcache", Group = "FiveM", Default = true, GameClosed = true, Name = "Cache ของ FiveM (คงไฟล์เกมไว้)",
-                    Desc = "data\\cache / server-cache — ช่วยแก้ texture หาย/โหลดช้า เข้าเซิร์ฟครั้งถัดไปจะโหลดนานขึ้นเล็กน้อย",
+                    Desc = "data\\cache / server-cache — ช่วยแก้ texture หาย/โหลดช้า เข้าเซิร์ฟเวอร์ครั้งถัดไปจะโหลดนานขึ้นเล็กน้อย",
                     Size = () => new[] { "server-cache", "server-cache-priv" }.Sum(f => DirBytes(Path.Combine(fm.Data, f))) + FiveMCacheBytes(fm),
                     Clean = () =>
                     {
@@ -199,7 +199,7 @@ namespace FrameX.Tweaks
                 new Category
                 {
                     Id = "fivemlogs", Group = "FiveM", Default = true, GameClosed = true, Name = "log และ crash dump เก่าของ FiveM (เกิน 14 วัน)",
-                    Desc = "เก็บของ 14 วันล่าสุดไว้ (ใช้วิเคราะห์เซิร์ฟ/crash ในโปรแกรมนี้)",
+                    Desc = "เก็บของ 14 วันล่าสุดไว้ (ใช้วิเคราะห์เซิร์ฟเวอร์/crash ในโปรแกรมนี้)",
                     Size = () => DirBytes(fmLogs, 14) + DirBytes(fmCrash, 14),
                     Clean = () => DeleteFiles(fmLogs, "*.log", 14) + DeleteFiles(fmCrash, null, 14)
                 },
@@ -212,8 +212,8 @@ namespace FrameX.Tweaks
                 },
                 new Category
                 {
-                    Id = "nui", Group = "FiveM", Default = false, GameClosed = true, Name = "NUI storage ของเซิร์ฟที่ไม่ได้เข้าเกิน 30 วัน",
-                    Desc = "ข้อมูลที่ UI ของเซิร์ฟเก็บไว้ (ตำแหน่ง HUD/ค่าโทรศัพท์) — กลับไปเล่นเซิร์ฟนั้นค่าพวกนี้จะเริ่มใหม่",
+                    Id = "nui", Group = "FiveM", Default = false, GameClosed = true, Name = "NUI storage ของเซิร์ฟเวอร์ที่ไม่ได้เข้าเกิน 30 วัน",
+                    Desc = "ข้อมูลที่ UI ของเซิร์ฟเวอร์เก็บไว้ (ตำแหน่ง HUD/ค่าโทรศัพท์) — กลับไปเล่นเซิร์ฟเวอร์นั้นค่าพวกนี้จะเริ่มใหม่",
                     Size = () => { try { return (long)(FiveMInsight.NuiContexts().Where(x => (DateTime.Now - x.LastUsed).TotalDays > 30).Sum(x => x.MB) * 1048576); } catch { return 0; } },
                     Clean = () => (long)(FiveMInsight.CleanNui(30, false) * 1048576)
                 },

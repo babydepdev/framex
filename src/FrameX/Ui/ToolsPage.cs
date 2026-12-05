@@ -73,7 +73,7 @@ namespace FrameX.Ui
             Anim.Enter(_body, 0, 14, 0, 420);
         }
 
-        /// <summary>อ่านสถานะใหม่หลังทำงานเสร็จ (ไม่มี animation — ไม่กระพริบ)</summary>
+        /// <summary>อ่านสถานะใหม่หลังทำงานเสร็จ (ไม่มี animation — ไม่กะพริบ)</summary>
         public void Refresh()
         {
             try { _groups = _source() ?? _groups; } catch { }

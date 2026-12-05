@@ -8,7 +8,7 @@ namespace FrameX.Tweaks
 {
     /// <summary>
     /// สรุปการเล่นแต่ละครั้ง — Auto mode เก็บเองระหว่างเล่นจริง (ไม่ต้องกดวัด) แล้วหาปัญหาที่เกิดซ้ำ
-    /// เช่น VRAM เต็มทุกครั้งที่เล่นเซิร์ฟนี้ / การ์ดจอร้อนจนลดความเร็ว / NUI ของเซิร์ฟหนัก
+    /// เช่น VRAM เต็มทุกครั้งที่เล่นเซิร์ฟเวอร์นี้ / การ์ดจอร้อนจนลดความเร็ว / NUI ของเซิร์ฟเวอร์หนัก
     /// </summary>
     public static class PlayStats
     {
@@ -21,8 +21,8 @@ namespace FrameX.Tweaks
         {
             ["VramFull"] = ("VRAM เต็ม (≥95%)", "texture จะถูกดันไป RAM → texture loss / กระตุกตอนขับรถ — ใช้กราฟิก 'Auto (ตาม VRAM)' หรือลด TextureQuality", "BAD"),
             ["Thermal"] = ("การ์ดจอลดความเร็วเพราะความร้อน", "ทำความสะอาดฝุ่น, เพิ่มรอบพัดลม, ตรวจการไหลของลมในเคส", "BAD"),
-            ["CpuThrottle"] = ("CPU วิ่งต่ำกว่าความเร็วพื้นฐาน", "ตรวจความร้อน CPU / power plan (power.plan) / โน้ตบุ๊กใช้แบต", "WARN"),
-            ["NuiHeavy"] = ("NUI ของเซิร์ฟ (HUD/โทรศัพท์) กินเครื่องมาก", "เป็นที่สคริปต์ของเซิร์ฟ — ปิด HUD เสริม, แจ้งแอดมิน (เมนู 'คัดลอกส่งแอดมิน')", "WARN"),
+            ["CpuThrottle"] = ("CPU วิ่งต่ำกว่าความเร็วพื้นฐาน", "ตรวจความร้อน CPU / power plan (power.plan) / โน้ตบุ๊กใช้แบตเตอรี่", "WARN"),
+            ["NuiHeavy"] = ("NUI ของเซิร์ฟเวอร์ (HUD/โทรศัพท์) กินเครื่องมาก", "เป็นที่สคริปต์ของเซิร์ฟเวอร์ — ปิด HUD เสริม, แจ้งแอดมิน (เมนู 'คัดลอกส่งแอดมิน')", "WARN"),
             ["DpcHigh"] = ("driver แย่ง CPU (DPC สูง)", "อัปเดต driver LAN/Wi-Fi/เสียง/chipset, ใช้ LatencyMon หาตัว driver", "WARN"),
             ["RamLow"] = ("RAM ของเครื่องใกล้เต็ม", "ปิดโปรแกรมที่ไม่ใช้ระหว่างเล่น (เร่งเกม), เปิด booster.memory, ให้ Windows จัดการ pagefile (sys.pagefile) หรือเพิ่ม RAM", "BAD"),
         };
@@ -65,7 +65,7 @@ namespace FrameX.Tweaks
                 ["Time"] = start.ToString("s", Fmo.IC), ["Minutes"] = Math.Round(minutes, 1), ["Server"] = key, ["Label"] = label,
                 ["Flags"] = flags.Cast<object>().ToList(), ["Monitor"] = m.ToJObj()
             };
-            // ประวัติ FPS: เทียบแยกเซิร์ฟ / ก่อน-หลังเปลี่ยน driver / ก่อน-หลังเปลี่ยนชุด tweak (FpsHistory)
+            // ประวัติ FPS: เทียบแยกเซิร์ฟเวอร์ / ก่อน-หลังเปลี่ยน driver / ก่อน-หลังเปลี่ยนชุด tweak (FpsHistory)
             if (fps != null && fps.Frames > 100 && fps.AvgFps > 0)
                 rec["Fps"] = new JObj
                 {

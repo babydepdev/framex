@@ -82,7 +82,7 @@ namespace FrameX.Ui
             if (notes.Count > 0)
             {
                 var ns = new StackPanel();
-                ns.Children.Add(new TextBlock { Text = "แนะนำตามสเปก (ปรับจากชุด สมดุล)", FontWeight = FontWeights.SemiBold, Foreground = Theme.Accent, Margin = new Thickness(0, 0, 0, 6) });
+                ns.Children.Add(new TextBlock { Text = "แนะนำตามสเป็ก (ปรับจากชุด สมดุล)", FontWeight = FontWeights.SemiBold, Foreground = Theme.Accent, Margin = new Thickness(0, 0, 0, 6) });
                 foreach (var n in notes)
                     ns.Children.Add(new TextBlock { Text = n.Trim(), TextWrapping = TextWrapping.Wrap, Foreground = n.StartsWith("+") ? Theme.Low : n.StartsWith("-") ? Theme.Medium : Theme.Muted, Margin = new Thickness(0, 0, 0, 3) });
                 var nc = Glass.Card(ns, new Thickness(0, 6, 0, 0), 16, 0x0C); nc.Padding = new Thickness(14, 12, 14, 12);

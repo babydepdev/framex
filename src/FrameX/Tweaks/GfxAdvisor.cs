@@ -9,7 +9,7 @@ using FrameX.Core;
 namespace FrameX.Tweaks
 {
     /// <summary>
-    /// แนะนำการตั้งค่ากราฟิกในเกมทีละตัว ตามสเปกเครื่องจริง + เทียบกับค่าที่ตั้งอยู่ใน gta5_settings.xml
+    /// แนะนำการตั้งค่ากราฟิกในเกมทีละตัว ตามสเป็กเครื่องจริง + เทียบกับค่าที่ตั้งอยู่ใน gta5_settings.xml
     /// ชื่อแต่ละรายการใช้ชื่อเดียวกับเมนู Settings > Graphics ในเกม ผู้ใช้จะได้หาเจอ
     /// </summary>
     public static class GfxAdvisor
@@ -140,7 +140,7 @@ namespace FrameX.Tweaks
 
             // ---- Graphics (หน้าแรกของเมนูกราฟิก)
             Add("TextureQuality", "Texture Quality", tex.ToString(CultureInfo.InvariantCulture), "ต่ำ",
-                $"ไม่กิน FPS แต่กิน VRAM — {texWhy} · เซิร์ฟ FiveM มีรถ/เสื้อผ้า custom เยอะ ถ้าตั้งเกิน VRAM จะเห็น texture หาย/ดำ");
+                $"ไม่กิน FPS แต่กิน VRAM — {texWhy} · เซิร์ฟเวอร์ FiveM มีรถ/เสื้อผ้า custom เยอะ ถ้าตั้งเกิน VRAM จะเห็น texture หาย/ดำ");
             Add("ShaderQuality", "Shader Quality", Pick(t, "0", "1", "1", "2"), "กลาง", "แสงและพื้นผิว — High ต่างจาก Very High น้อยมากแต่ประหยัด FPS");
             Add("ShadowQuality", "Shadow Quality", Pick(t, "0", "1", "1", "2"), "สูง", "เงากิน GPU มาก โดยเฉพาะในเมืองที่มีตึก/ต้นไม้เยอะ");
             Add("Shadow_SoftShadows", "Soft Shadows", Pick(t, "0", "1", "1", "2"), "กลาง", "Sharp เร็วสุด · ไม่แนะนำ AMD CHS / NVIDIA PCSS ใน FiveM (หนักมาก)");
@@ -161,7 +161,7 @@ namespace FrameX.Tweaks
             // ---- Advanced Graphics (CPU หนัก — FiveM ส่วนใหญ่ติดคอขวดที่ CPU)
             string lod = cpuWeak ? Pick(t, "0.000000", "0.000000", "0.300000", "0.500000") : Pick(t, "0.000000", "0.300000", "0.500000", "0.800000");
             Add("LodScale", "Distance Scaling", lod, "สูง", "ระยะที่ของไกล ๆ ยังแสดงรายละเอียด — กิน CPU มาก เป็นตัวหลักที่ทำให้ FPS ตกในเมือง", section: "Advanced");
-            Add("MaxLodScale", "Extended Distance Scaling", "0.000000", "สูง", "หนักมากและเซิร์ฟส่วนใหญ่ไม่ได้ประโยชน์ — ปิด (0%)", section: "Advanced");
+            Add("MaxLodScale", "Extended Distance Scaling", "0.000000", "สูง", "หนักมากและเซิร์ฟเวอร์ส่วนใหญ่ไม่ได้ประโยชน์ — ปิด (0%)", section: "Advanced");
             Add("HdStreamingInFlight", "High Detail Streaming While Flying", "false", "กลาง", "โหลด texture ละเอียดตอนบิน ทำให้กระตุกตอนบิน — ปิด", section: "Advanced");
             Add("Shadow_LongShadows", "Long Shadows", "false", "กลาง", "เงายาวตอนเช้า/เย็น — ปิด", section: "Advanced");
             Add("UltraShadows_Enabled", "High Resolution Shadows", "false", "สูง", "เงาความละเอียดสูง หนักมาก — ปิด", section: "Advanced");
@@ -183,9 +183,9 @@ namespace FrameX.Tweaks
             if (hw.HasNvidia) a.Tips.Add("จำกัด FPS: NVIDIA Control Panel > Manage 3D settings > Max Frame Rate" + (cap > 0 ? $" = {cap}" : "") + " · เปิด Low Latency Mode = On (หรือใช้ tweak gpu.nvidia)");
             else if (hw.HasAmdGpu) a.Tips.Add("จำกัด FPS: AMD Software > Gaming > Graphics > Frame Rate Target Control" + (cap > 0 ? $" = {cap}" : "") + " · เปิด Radeon Anti-Lag");
             if (cap > 0) a.Tips.Add($"ตั้ง cap ไว้ต่ำกว่า refresh rate 3 FPS ({cap}) ทำให้ frame time นิ่งและ input lag ต่ำกว่าปล่อย FPS ไม่จำกัด");
-            if (hw.VramMB >= 7900) a.Tips.Add("ใน FiveM: Settings > Game > เปิด 'Extended Texture Budget' — ลด texture หาย/ดำในเซิร์ฟที่มีของ custom เยอะ (มีผลกับ VRAM 8 GB ขึ้นไป)");
+            if (hw.VramMB >= 7900) a.Tips.Add("ใน FiveM: Settings > Game > เปิด 'Extended Texture Budget' — ลด texture หาย/ดำในเซิร์ฟเวอร์ที่มีของ custom เยอะ (มีผลกับ VRAM 8 GB ขึ้นไป)");
             else if (hw.VramMB > 0) a.Tips.Add("ใน FiveM: อย่าเปิด 'Extended Texture Budget' (VRAM ต่ำกว่า 8 GB จะยิ่งกระตุก)");
-            a.Tips.Add("Population Density / Variety: เซิร์ฟส่วนใหญ่กำหนดจำนวนคน/รถเอง ค่านี้ในเกมจึงมีผลน้อย — ถ้า FPS ตกตอนรถเยอะ ลดได้");
+            a.Tips.Add("Population Density / Variety: เซิร์ฟเวอร์ส่วนใหญ่กำหนดจำนวนคน/รถเอง ค่านี้ในเกมจึงมีผลน้อย — ถ้า FPS ตกตอนรถเยอะ ลดได้");
             a.Tips.Add("ค่าในไฟล์มีผลตอนเปิดเกมครั้งถัดไป — ปรับในเกมได้เลยที่ Esc > Settings > Graphics / Advanced Graphics");
             return a;
         }

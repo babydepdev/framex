@@ -137,7 +137,7 @@ namespace FrameX.Tweaks
                 if (m.VramUsedMaxMB > 0 && m.VramTotalMB > 0) parts.Add($"VRAM สูงสุด {m.VramUsedMaxMB / 1024:0.0}/{m.VramTotalMB / 1024:0} GB");
                 if (m.CpuUtilAvg > 0) parts.Add($"CPU เฉลี่ย {m.CpuUtilAvg:0}%");
             }
-            var names = new Dictionary<string, string> { ["VramFull"] = "VRAM เต็ม", ["Thermal"] = "การ์ดจอร้อนจนลดความเร็ว", ["CpuThrottle"] = "CPU ลดความเร็ว", ["NuiHeavy"] = "UI ของเซิร์ฟกินเครื่อง", ["DpcHigh"] = "driver แย่ง CPU", ["RamLow"] = "RAM เครื่องใกล้เต็ม" };
+            var names = new Dictionary<string, string> { ["VramFull"] = "VRAM เต็ม", ["Thermal"] = "การ์ดจอร้อนจนลดความเร็ว", ["CpuThrottle"] = "CPU ลดความเร็ว", ["NuiHeavy"] = "UI ของเซิร์ฟเวอร์กินเครื่อง", ["DpcHigh"] = "driver แย่ง CPU", ["RamLow"] = "RAM เครื่องใกล้เต็ม" };
             string problems = flags.Count == 0 ? "ไม่พบปัญหา 👍" : "พบ: " + string.Join(", ", flags.Select(f => names.TryGetValue(f, out var n) ? n : f)) + " — ดูวิธีแก้ที่ สุขภาพเครื่อง";
             string title = $"เล่น {minutes:0} นาที" + (string.IsNullOrEmpty(label) ? "" : " · " + label);
             string body = (parts.Count > 0 ? string.Join(" · ", parts) + "\n" : "") + problems;
@@ -173,7 +173,7 @@ namespace FrameX.Tweaks
             try { Engine.RunSingle("sys.temp", new JObj { ["ClearShaderCache"] = true }, false); } catch (Exception e) { Fmo.Log("ล้าง shader cache ไม่ได้: " + e.Message, LogLevel.WARN); }
             try { Engine.RunSingle("fivem.cache", null, false); } catch (Exception e) { Fmo.Log("ล้าง cache FiveM ไม่ได้: " + e.Message, LogLevel.WARN); }
             Reg.Write(Tools.AppRegKey, DriverValue, Microsoft.Win32.RegistryValueKind.String, now);
-            Toast.Show("อัปเดต driver การ์ดจอแล้ว", "ล้าง shader cache + cache FiveM ให้แล้ว — เข้าเซิร์ฟครั้งแรกอาจโหลดนานขึ้นและกระตุกช่วงแรกระหว่างสร้าง shader ใหม่", warn: false);
+            Toast.Show("อัปเดต driver การ์ดจอแล้ว", "ล้าง shader cache + cache FiveM ให้แล้ว — เข้าเซิร์ฟเวอร์ครั้งแรกอาจโหลดนานขึ้นและกระตุกช่วงแรกระหว่างสร้าง shader ใหม่", warn: false);
             return "ล้าง cache หลัง driver เปลี่ยนแล้ว";
         }
     }
@@ -192,14 +192,14 @@ namespace FrameX.Tweaks
                 var names = new HashSet<string>(procs.Select(p => { try { return p.ProcessName; } catch { return ""; } }), StringComparer.OrdinalIgnoreCase);
                 Process Find(string n) => procs.FirstOrDefault(p => { try { return p.ProcessName.Equals(n, StringComparison.OrdinalIgnoreCase); } catch { return false; } });
 
-                // RTSS (มากับ MSI Afterburner): เวอร์ชันเก่า hook DirectX ของ FiveM แล้ว crash ตอนเข้าเซิร์ฟ
+                // RTSS (มากับ MSI Afterburner): เวอร์ชันเก่า hook DirectX ของ FiveM แล้ว crash ตอนเข้าเซิร์ฟเวอร์
                 var rtss = Find("RTSS");
                 if (rtss != null)
                 {
                     var v = Ver(rtss);
                     var ver = v == null ? null : new Version(v.FileMajorPart, v.FileMinorPart, v.FileBuildPart);
                     if (ver != null && ver < new Version(7, 3, 4)) f.Add(new Finding("BAD", "RTSS", $"RivaTuner Statistics Server {ver} เก่า — เวอร์ชันก่อน 7.3.4 ทำให้ FiveM crash ตอนโหลด", "อัปเดต MSI Afterburner/RTSS เป็นเวอร์ชันล่าสุด"));
-                    else f.Add(new Finding("INFO", "RTSS", "RivaTuner (OSD ของ MSI Afterburner) เปิดอยู่ — ปกติใช้กับ FiveM ได้", "ถ้า crash ตอนเข้าเซิร์ฟ: ตั้ง Application detection level = None ให้ FiveM_*GTAProcess.exe"));
+                    else f.Add(new Finding("INFO", "RTSS", "RivaTuner (OSD ของ MSI Afterburner) เปิดอยู่ — ปกติใช้กับ FiveM ได้", "ถ้า crash ตอนเข้าเซิร์ฟเวอร์: ตั้ง Application detection level = None ให้ FiveM_*GTAProcess.exe"));
                 }
                 if (names.Contains("RazerCortex") || names.Contains("CortexLauncherService"))
                     f.Add(new Finding("WARN", "Razer Cortex", "Razer Cortex (game booster อีกตัว) ทำงานอยู่ — ปิดโปรแกรม/เปลี่ยน priority ทับกับ FrameX", "ปิด Razer Cortex หรือปิด 'Boost' ในนั้น"));
@@ -230,7 +230,7 @@ namespace FrameX.Tweaks
                 }
                 catch { }
 
-                // เน็ต: Wi-Fi
+                // อินเทอร์เน็ต: Wi-Fi
                 try
                 {
                     var wifi = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211

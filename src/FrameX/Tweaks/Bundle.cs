@@ -9,7 +9,7 @@ using FrameX.Core;
 namespace FrameX.Tweaks
 {
     /// <summary>
-    /// รวมไฟล์สำหรับส่งให้แอดมินเซิร์ฟ/ทีม FiveM ช่วยดู crash เป็น zip เดียวบน Desktop
+    /// รวมไฟล์สำหรับส่งให้แอดมินเซิร์ฟเวอร์/ทีม FiveM ช่วยดู crash เป็น zip เดียวบน Desktop
     /// log ทุกไฟล์ถูกลบชื่อผู้ใช้ / ชื่อเครื่อง / IP / token ก่อนใส่ — crash dump (.dmp) มีข้อมูลในหน่วยความจำของเกม จึงใส่เฉพาะเมื่อผู้ใช้เลือก
     /// </summary>
     public static class Bundle
@@ -59,9 +59,9 @@ namespace FrameX.Tweaks
                 try { AddText(z, "02_วิเคราะห์crash.txt", Lines(Doctor.Crashes(30))); }
                 catch (Exception e) { notes.AppendLine("วิเคราะห์ crash: " + e.Message); }
 
-                step?.Invoke("วิเคราะห์เซิร์ฟ");
-                try { AddText(z, "03_เซิร์ฟ.txt", Lines(FiveMInsight.ServerFindings(30))); }
-                catch (Exception e) { notes.AppendLine("วิเคราะห์เซิร์ฟ: " + e.Message); }
+                step?.Invoke("วิเคราะห์เซิร์ฟเวอร์");
+                try { AddText(z, "03_เซิร์ฟเวอร์.txt", Lines(FiveMInsight.ServerFindings(30))); }
+                catch (Exception e) { notes.AppendLine("วิเคราะห์เซิร์ฟเวอร์: " + e.Message); }
 
                 step?.Invoke("tweak ที่ใช้อยู่");
                 try

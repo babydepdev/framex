@@ -104,7 +104,7 @@ namespace FrameX.Tweaks
                     ram.Add("รวม", $"{hw.RamGB} GB {hw.RamType}", hw.RamGB < 16 ? "WARN" : "OK");
                     if (rated > hw.RamSpeed + 100 && hw.RamSpeed > 0)
                         ram.Add("ความเร็ว", $"{hw.RamSpeed} MT/s — แรมรองรับ {rated} MT/s" + (hw.IsLaptop ? " (โน้ตบุ๊กมักล็อกไว้)" : " → ยังไม่ได้เปิด XMP/EXPO ใน BIOS"), hw.IsLaptop ? null : "WARN");
-                    else ram.Add("ความเร็ว", hw.RamSpeed > 0 ? $"{hw.RamSpeed} MT/s" + (rated > 0 ? " (เต็มสเปกแรม)" : "") : "", rated > 0 ? "OK" : null);
+                    else ram.Add("ความเร็ว", hw.RamSpeed > 0 ? $"{hw.RamSpeed} MT/s" + (rated > 0 ? " (เต็มสเป็กแรม)" : "") : "", rated > 0 ? "OK" : null);
                     ram.Add("Channel", mods.Count >= 2 ? $"Dual channel ({mods.Count} แถว)" : mods.Count == 1 ? "Single channel (แถวเดียว)" : "", mods.Count == 1 && !hw.IsLaptop ? "BAD" : null);
                 }
                 foreach (var m in mods)
@@ -135,7 +135,7 @@ namespace FrameX.Tweaks
                         gpu.Add("ช่อง PCIe", $"{now} — การ์ดรองรับ x{mw}! (เสียบช่องที่ต่อกับ chipset / riser / ฝุ่นที่ขา) FPS หายได้มาก", "BAD");
                     else if (cs > 0 && ms > 0 && cs < ms)
                         gpu.Add("ช่อง PCIe", $"{now} (สูงสุด {max}) — ถ้าเห็นตอนเครื่องว่างเป็นเรื่องปกติ (ลดความเร็วเพื่อประหยัดไฟ) กดรีเฟรชตอนเล่นเกมเพื่อตรวจ", "INFO");
-                    else if (cw > 0) gpu.Add("ช่อง PCIe", $"{now} (เต็มสเปกการ์ด)", "OK");
+                    else if (cw > 0) gpu.Add("ช่อง PCIe", $"{now} (เต็มสเป็กการ์ด)", "OK");
                 }
                 object hags = Reg.Get("HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers", "HwSchMode");
                 gpu.Add("HAGS", hags == null ? "ค่าเริ่มต้นของ driver" : Reg.ToLong(hags) == 2 ? "เปิด" : "ปิด");
@@ -273,7 +273,7 @@ namespace FrameX.Tweaks
                         double pct = Math.Min(100, full * 100.0 / design);
                         bat.Add("สุขภาพ", $"{pct:0}% ของตอนใหม่ ({full / 1000.0:0.#} / {design / 1000.0:0.#} Wh)", pct < 60 ? "BAD" : pct < 80 ? "WARN" : "OK");
                     }
-                    bat.Add("ตอนนี้", hw.OnBattery ? "ใช้แบต — CPU/GPU ถูกจำกัดพลังงาน" : "เสียบสายชาร์จ", hw.OnBattery ? "BAD" : "OK");
+                    bat.Add("ตอนนี้", hw.OnBattery ? "ใช้แบตเตอรี่ — CPU/GPU ถูกจำกัดพลังงาน" : "เสียบสายชาร์จ", hw.OnBattery ? "BAD" : "OK");
                 }
                 catch { }
                 list.Add(bat);
@@ -290,7 +290,7 @@ namespace FrameX.Tweaks
                 {
                     st.Add("VBS / Memory Integrity", hw.VbsRunning ? ("ทำงาน" + (hw.HvciRunning ? " (รวม Memory Integrity)" : "")) : "ปิด", hw.VbsRunning ? "WARN" : "OK");
                     st.Add("Pagefile", hw.PagefileOff ? "ปิด!" : hw.PagefileAuto ? "Windows จัดการเอง" : $"{hw.PagefileMB / 1024.0:0.#} GB", hw.PagefileOff ? "BAD" : "OK");
-                    if (hw.IsLaptop) st.Add("แบตเตอรี่", hw.OnBattery ? "ใช้แบต (ช้าลง)" : "เสียบสายชาร์จ", hw.OnBattery ? "BAD" : "OK");
+                    if (hw.IsLaptop) st.Add("แบตเตอรี่", hw.OnBattery ? "ใช้แบตเตอรี่ (ช้าลง)" : "เสียบสายชาร์จ", hw.OnBattery ? "BAD" : "OK");
                 }
             }
             catch { }
@@ -344,12 +344,12 @@ namespace FrameX.Tweaks
         }
 
         /// <summary>
-        /// ประเมินคร่าว ๆ ว่าชิ้นไหนเป็นคอขวดสำหรับ FiveM (จากสเปก ไม่ใช่ผลวัดจริง)
-        /// FiveM หนัก CPU single-thread + VRAM (texture ของเซิร์ฟ) + ดิสก์ (stream asset) มากกว่า GTA V ปกติ
+        /// ประเมินคร่าว ๆ ว่าชิ้นไหนเป็นคอขวดสำหรับ FiveM (จากสเป็ก ไม่ใช่ผลวัดจริง)
+        /// FiveM หนัก CPU single-thread + VRAM (texture ของเซิร์ฟเวอร์) + ดิสก์ (stream asset) มากกว่า GTA V ปกติ
         /// </summary>
         public static Section Bottleneck(Hardware hw)
         {
-            var sec = new Section("คอขวดสำหรับ FiveM (ประเมินจากสเปก)", "");
+            var sec = new Section("คอขวดสำหรับ FiveM (ประเมินจากสเป็ก)", "");
             var parts = new List<(string name, int score, string why)>();
 
             // CPU
@@ -382,7 +382,7 @@ namespace FrameX.Tweaks
                 gs = vg >= 12 ? 90 : vg >= 10 ? 85 : vg >= 7.5 ? 75 : vg >= 5.5 ? 60 : vg >= 3.5 ? 45 : 30;
                 if (Regex.IsMatch(gname, @"RTX\s*(40|50)\d\d|RX\s*(7|9)\d{3}", RegexOptions.IgnoreCase)) gs += 5;
                 if (Regex.IsMatch(gname, @"GTX\s*(9|10)\d\d|RX\s*(4|5)\d0\b", RegexOptions.IgnoreCase)) gs -= 12;
-                gw = $"{gname} · VRAM {vg:0.#} GB" + (vg < 7.5 ? " — VRAM คือข้อจำกัดหลักในเซิร์ฟที่มีรถ/เสื้อผ้า/MLO เยอะ" : vg < 11 ? " — พอสำหรับ 1080p, เซิร์ฟหนัก ๆ ต้องลด texture" : "");
+                gw = $"{gname} · VRAM {vg:0.#} GB" + (vg < 7.5 ? " — VRAM คือข้อจำกัดหลักในเซิร์ฟเวอร์ที่มีรถ/เสื้อผ้า/MLO เยอะ" : vg < 11 ? " — พอสำหรับ 1080p, เซิร์ฟเวอร์หนัก ๆ ต้องลด texture" : "");
             }
             parts.Add(("การ์ดจอ", Math.Max(0, Math.Min(100, gs)), gw));
 
@@ -416,7 +416,7 @@ namespace FrameX.Tweaks
                 var it = new Item(p.name, $"{p.score} — {p.why}", p.score < 50 ? "BAD" : p.score < 70 ? "WARN" : "OK") { Score = p.score };
                 sec.Items.Add(it);
             }
-            sec.Items.Add(new Item("ควรอัปเกรดก่อน", weakest.score >= 85 ? "เครื่องสมดุลดีแล้ว — ถ้ากระตุกน่าจะมาจากเซิร์ฟ/การตั้งค่า (ดู สุขภาพเครื่อง)" : $"{weakest.name}: {weakest.why}", weakest.score < 50 ? "BAD" : weakest.score < 70 ? "WARN" : null));
+            sec.Items.Add(new Item("ควรอัปเกรดก่อน", weakest.score >= 85 ? "เครื่องสมดุลดีแล้ว — ถ้ากระตุกน่าจะมาจากเซิร์ฟเวอร์/การตั้งค่า (ดู สุขภาพเครื่อง)" : $"{weakest.name}: {weakest.why}", weakest.score < 50 ? "BAD" : weakest.score < 70 ? "WARN" : null));
             return sec;
         }
 
@@ -437,10 +437,10 @@ namespace FrameX.Tweaks
             catch { return ""; }
         }
 
-        /// <summary>สเปกแบบข้อความ (คัดลอกไปถามในกลุ่ม/ฟอรั่ม) — ไม่มีข้อมูลระบุตัวตน</summary>
+        /// <summary>สเป็กแบบข้อความ (คัดลอกไปถามในกลุ่ม/ฟอรัม) — ไม่มีข้อมูลระบุตัวตน</summary>
         public static string Text(List<Section> secs)
         {
-            var sb = new StringBuilder("**สเปกเครื่อง** (FrameX)\n");
+            var sb = new StringBuilder("**สเป็กเครื่อง** (FrameX)\n");
             foreach (var s in secs)
             {
                 sb.Append("\n[").Append(s.Title).Append("]\n");

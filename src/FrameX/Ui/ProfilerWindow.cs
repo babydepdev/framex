@@ -13,7 +13,7 @@ using FrameX.Tweaks;
 namespace FrameX.Ui
 {
     /// <summary>
-    /// สคริปต์ไหนของเซิร์ฟกิน FPS: ขั้นตอนในเกม (มีปุ่มคัดลอกทุกคำสั่ง) + คอยดูไฟล์ผลใหม่เอง แล้วกดวิเคราะห์
+    /// สคริปต์ไหนของเซิร์ฟเวอร์กิน FPS: ขั้นตอนในเกม (มีปุ่มคัดลอกทุกคำสั่ง) + คอยดูไฟล์ผลใหม่เอง แล้วกดวิเคราะห์
     /// เปิดค้างไว้ได้ระหว่างเล่น (ไม่ใช่กล่องที่ต้องปิดก่อน)
     /// </summary>
     public sealed class ProfilerWindow : Window
@@ -31,7 +31,7 @@ namespace FrameX.Ui
             Dlg.Setup(this, owner, "สคริปต์ไหนกิน FPS", 760, 720);
             ShowInTaskbar = true;
             var dp = new DockPanel { Margin = new Thickness(22, 4, 22, 20) };
-            var head = Dlg.Header("สคริปต์ไหนของเซิร์ฟกิน FPS", "ใช้ profiler ที่มากับ FiveM บันทึก 500 เฟรม แล้วให้ FrameX อ่านผล — เปิดหน้าต่างนี้ค้างไว้ระหว่างทำในเกมได้");
+            var head = Dlg.Header("สคริปต์ไหนของเซิร์ฟเวอร์กิน FPS", "ใช้ profiler ที่มากับ FiveM บันทึก 500 เฟรม แล้วให้ FrameX อ่านผล — เปิดหน้าต่างนี้ค้างไว้ระหว่างทำในเกมได้");
             DockPanel.SetDock(head, Dock.Top); dp.Children.Add(head);
 
             var close = new Button { Content = "ปิด", MinWidth = 90, IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
@@ -39,7 +39,7 @@ namespace FrameX.Ui
             DockPanel.SetDock(close, Dock.Bottom); dp.Children.Add(close);
 
             var sp = new StackPanel { Margin = new Thickness(0, 0, 6, 0) };
-            sp.Children.Add(Step(1, "เข้าเซิร์ฟ แล้วไปยืนจุดที่ FPS ต่ำ", null));
+            sp.Children.Add(Step(1, "เข้าเซิร์ฟเวอร์ แล้วไปยืนจุดที่ FPS ต่ำ", null));
             sp.Children.Add(Step(2, "กด F8 เปิด console แล้ววางคำสั่งนี้ (บันทึก 500 เฟรม)", ScriptProfiler.RecordCmd));
             sp.Children.Add(Step(3, "รอจนบันทึกเสร็จ — ดูความคืบหน้าได้ด้วยคำสั่งนี้", "profiler status"));
             sp.Children.Add(Step(4, "บันทึกผลเป็นไฟล์", ScriptProfiler.SaveCmd));
@@ -190,7 +190,7 @@ namespace FrameX.Ui
             sp.Children.Add(msg);
             sp.Children.Add(new TextBlock
             {
-                Text = $"จะเขียนลงโปรไฟล์ NVIDIA '{profileName}' ของ FiveM พร้อมค่าอื่นของรายการ gpu.nvidia (Prefer max performance / Low latency / Texture filter) ผ่าน NVIDIA Profile Inspector\n" +
+                Text = $"จะเขียนลงโพรไฟล์ NVIDIA '{profileName}' ของ FiveM พร้อมค่าอื่นของรายการ gpu.nvidia (Prefer max performance / Low latency / Texture filter) ผ่าน NVIDIA Profile Inspector\n" +
                        "มีผลเมื่อเปิด FiveM ครั้งถัดไป · ย้อนกลับ: ตั้งเป็น 0 (ไม่จำกัด)",
                 Foreground = Theme.Muted, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 14, 0, 0)
             });

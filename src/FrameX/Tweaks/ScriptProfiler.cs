@@ -9,8 +9,8 @@ using FrameX.Core;
 namespace FrameX.Tweaks
 {
     /// <summary>
-    /// อ่านไฟล์จากคำสั่ง <c>profiler saveJSON</c> ในคอนโซล F8 ของ FiveM แล้วจัดอันดับ resource (สคริปต์ของเซิร์ฟ) ตามเวลาที่กินต่อเฟรม
-    /// ตอบว่า FPS ต่ำเพราะเครื่อง หรือเพราะสคริปต์ของเซิร์ฟ
+    /// อ่านไฟล์จากคำสั่ง <c>profiler saveJSON</c> ในคอนโซล F8 ของ FiveM แล้วจัดอันดับ resource (สคริปต์ของเซิร์ฟเวอร์) ตามเวลาที่กินต่อเฟรม
+    /// ตอบว่า FPS ต่ำเพราะเครื่อง หรือเพราะสคริปต์ของเซิร์ฟเวอร์
     /// เอกสารของ FiveM ไม่ได้ระบุรูปแบบไฟล์ไว้ จึงอ่านแบบยืดหยุ่น: Chrome trace (traceEvents / array ของ event: X, B/E) และ .cpuprofile (nodes/samples)
     /// ชื่อ resource หาได้จาก url แบบ "@resource/file.lua", args.resource หรือชื่อ event แบบ "tick (resource)"
     /// </summary>
@@ -237,16 +237,16 @@ namespace FrameX.Tweaks
             string shareTxt = share >= 0 ? $" ({share * 100:0}% ของเวลาแต่ละเฟรม)" : "";
             bool bad = share >= 0 ? share >= 0.3 : r.ScriptMsPerFrame >= 5;
             bool warn = share >= 0 ? share >= 0.15 : r.ScriptMsPerFrame >= 2;
-            if (bad) f.Add(new Finding("BAD", "สรุป", $"สคริปต์ของเซิร์ฟกินเวลา {r.ScriptMsPerFrame:0.0} ms ต่อเฟรม{shareTxt} — FPS ต่ำเพราะสคริปต์ของเซิร์ฟเป็นหลัก ปรับเครื่องช่วยได้น้อย",
+            if (bad) f.Add(new Finding("BAD", "สรุป", $"สคริปต์ของเซิร์ฟเวอร์กินเวลา {r.ScriptMsPerFrame:0.0} ms ต่อเฟรม{shareTxt} — FPS ต่ำเพราะสคริปต์ของเซิร์ฟเวอร์เป็นหลัก ปรับเครื่องช่วยได้น้อย",
                 "ส่งรายชื่อ resource ด้านล่างให้แอดมิน (ปุ่มคัดลอก) · ถ้าเป็น HUD/โทรศัพท์/minimap ที่ปิดได้ในเกม ลองปิดดู"));
-            else if (warn) f.Add(new Finding("WARN", "สรุป", $"สคริปต์ของเซิร์ฟกินเวลา {r.ScriptMsPerFrame:0.0} ms ต่อเฟรม{shareTxt} — มีส่วนทำให้ FPS ลดลง", "ดู resource ที่หนักที่สุดด้านล่าง"));
-            else f.Add(new Finding("OK", "สรุป", $"สคริปต์ของเซิร์ฟใช้ {r.ScriptMsPerFrame:0.00} ms ต่อเฟรม{shareTxt} — ไม่ใช่สาเหตุหลักของ FPS ต่ำ", "ถ้า FPS ยังต่ำ ให้ดูที่เครื่อง/กราฟิก (สุขภาพเครื่อง, แนะนำกราฟิก)"));
+            else if (warn) f.Add(new Finding("WARN", "สรุป", $"สคริปต์ของเซิร์ฟเวอร์กินเวลา {r.ScriptMsPerFrame:0.0} ms ต่อเฟรม{shareTxt} — มีส่วนทำให้ FPS ลดลง", "ดู resource ที่หนักที่สุดด้านล่าง"));
+            else f.Add(new Finding("OK", "สรุป", $"สคริปต์ของเซิร์ฟเวอร์ใช้ {r.ScriptMsPerFrame:0.00} ms ต่อเฟรม{shareTxt} — ไม่ใช่สาเหตุหลักของ FPS ต่ำ", "ถ้า FPS ยังต่ำ ให้ดูที่เครื่อง/กราฟิก (สุขภาพเครื่อง, แนะนำกราฟิก)"));
             foreach (var x in r.Resources.Take(12))
             {
                 string lvl = x.MsPerFrame >= 2 ? "BAD" : x.MsPerFrame >= 0.5 ? "WARN" : "INFO";
                 bool spike = x.MaxMs >= 16;
                 f.Add(new Finding(lvl, "resource", $"{x.Name}: {x.MsPerFrame:0.00} ms/เฟรม · สูงสุดครั้งเดียว {x.MaxMs:0.0} ms{(spike ? " (ทำให้เกมสะดุด)" : "")} · {x.Calls:N0} ครั้ง",
-                    lvl == "INFO" && !spike ? "" : "เป็น resource ของเซิร์ฟ — แจ้งแอดมิน; ถ้าเป็นของที่ปิดได้ในเกม (HUD/โทรศัพท์/เอฟเฟกต์) ลองปิด"));
+                    lvl == "INFO" && !spike ? "" : "เป็น resource ของเซิร์ฟเวอร์ — แจ้งแอดมิน; ถ้าเป็นของที่ปิดได้ในเกม (HUD/โทรศัพท์/เอฟเฟกต์) ลองปิด"));
             }
             return f;
         }

@@ -94,7 +94,7 @@ namespace FrameX.Tweaks
             {
                 Id = "fivem", Guid = Fmo.PlanGuid, Name = "FiveM Ultimate (FrameX)", Base = Ultimate,
                 Desc = "CPU ทำงานเต็มความเร็วตลอด ทุก core พร้อมใช้ (ไม่มี core parking) USB/PCIe ไม่หลับ — แนวเดียวกับ Ultimate Performance + ปรับเพิ่มสำหรับเกม",
-                Good = "FPS นิ่ง ไม่ดรอปกะทันหันตอนเข้าเมือง/ยิงกัน", Bad = "กินไฟ/ร้อนกว่า Balanced เล็กน้อย (ตอนใช้แบตยังประหยัดอยู่)"
+                Good = "FPS นิ่ง ไม่ดรอปกะทันหันตอนเข้าเมือง/ยิงกัน", Bad = "กินไฟ/ร้อนกว่า Balanced เล็กน้อย (ตอนใช้แบตเตอรี่ยังประหยัดอยู่)"
             },
             new Preset
             {
@@ -106,7 +106,7 @@ namespace FrameX.Tweaks
             new Preset
             {
                 Id = "laptop", Guid = LaptopGuid, Name = "FiveM Laptop (FrameX)", Base = Balanced,
-                Desc = "สำหรับโน้ตบุ๊ก: เสียบสายชาร์จ = boost แรงและ CPU ตอบสนองไว / ใช้แบต = ประหยัดแบบ Balanced ปกติ — ไม่บังคับ CPU 100% ตลอด เครื่องจึงไม่ร้อนจนลดความเร็วเอง",
+                Desc = "สำหรับโน้ตบุ๊ก: เสียบสายชาร์จ = boost แรงและ CPU ตอบสนองไว / ใช้แบตเตอรี่ = ประหยัดแบบ Balanced ปกติ — ไม่บังคับ CPU 100% ตลอด เครื่องจึงไม่ร้อนจนลดความเร็วเอง",
                 Good = "เย็นกว่า เสียงพัดลมเบากว่า FPS นิ่งกว่าบนโน้ตบุ๊กที่ร้อนง่าย", Bad = "FPS สูงสุดอาจน้อยกว่า Ultimate เล็กน้อยบนเครื่องที่ระบายความร้อนดี",
                 Ac = new[]
                 {

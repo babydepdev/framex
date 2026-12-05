@@ -266,7 +266,7 @@ namespace FrameX.Tweaks
             var sum = res.Results.GroupBy(x => (string)x.Value).Select(g => $"{g.Key}={g.Count()}");
             Fmo.Log($"===== เสร็จสิ้น: {string.Join(", ", sum)} =====", res.Results.Any(x => (string)x.Value == "Failed") ? LogLevel.WARN : LogLevel.OK);
             if (res.BackupFile != null) Fmo.Log($"ไฟล์ backup: {res.BackupFile}  (ใช้ปุ่ม 'กู้คืน' หรือ -Restore latest)", LogLevel.OK);
-            if (res.NeedReboot && !dryRun) Fmo.Log("มีการตั้งค่าที่ต้องรีสตาร์ทเครื่องเพื่อให้มีผลเต็มที่", LogLevel.WARN);
+            if (res.NeedReboot && !dryRun) Fmo.Log("มีการตั้งค่าที่ต้องรีสตาร์ตเครื่องเพื่อให้มีผลเต็มที่", LogLevel.WARN);
             return res;
         }
 

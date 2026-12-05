@@ -30,7 +30,7 @@ namespace FrameX.Tweaks
         };
         public static readonly string[] ProfileNames = { "Auto", "FPS", "Competitive", "Balanced", "Custom" };
 
-        /// <summary>เลือก profile + TextureQuality ตาม VRAM จริงและความละเอียดจอ (เซิร์ฟ FiveM มี texture custom มากกว่า GTA ปกติ จึงเผื่อไว้)</summary>
+        /// <summary>เลือก profile + TextureQuality ตาม VRAM จริงและความละเอียดจอ (เซิร์ฟเวอร์ FiveM มี texture custom มากกว่า GTA ปกติ จึงเผื่อไว้)</summary>
         public static (string profile, int texture, string why) AutoPick()
         {
             double vram = Vram.TotalMB();
@@ -85,7 +85,7 @@ namespace FrameX.Tweaks
             var cand = new List<string> { fm.Settings[0] };
             if (p.Bool("IncludeGtaV")) cand.Add(fm.Settings[1]);   // GTA V story/Online แก้เฉพาะเมื่อผู้ใช้เลือก
             var files = cand.Where(File.Exists).ToList();
-            if (files.Count == 0) throw new SkipException("ไม่พบ gta5_settings.xml — เปิด FiveM เข้าเซิร์ฟ 1 ครั้งแล้วออก จากนั้นลองใหม่");
+            if (files.Count == 0) throw new SkipException("ไม่พบ gta5_settings.xml — เปิด FiveM เข้าเซิร์ฟเวอร์ 1 ครั้งแล้วออก จากนั้นลองใหม่");
             if (FiveM.Running()) throw new SkipException("FiveM เปิดอยู่ — ปิดเกมก่อน มิฉะนั้นเกมจะเขียนทับค่า");
             var map = Map(p);
             Fmo.Log($"  profile: {p.Str("Profile")}  ({map.Count} ค่า)");

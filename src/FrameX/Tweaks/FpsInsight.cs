@@ -8,7 +8,7 @@ namespace FrameX.Tweaks
 {
     /// <summary>
     /// หาว่าอะไรทำให้เกม "สะดุด" ระหว่างเล่นจริง: จับคู่เวลาที่ FrameMeter เห็นเฟรมกระตุก กับสิ่งที่เกิดในเครื่องวินาทีเดียวกัน
-    /// (โปรแกรมอื่นแย่ง CPU / การ์ดจอ / ดิสก์, driver แย่ง CPU, VRAM เต็ม, ความร้อน, NUI ของเซิร์ฟ)
+    /// (โปรแกรมอื่นแย่ง CPU / การ์ดจอ / ดิสก์, driver แย่ง CPU, VRAM เต็ม, ความร้อน, NUI ของเซิร์ฟเวอร์)
     /// ผู้ต้องสงสัย = สิ่งที่เกิด "ตอนกระตุก" บ่อยกว่าตอนปกติอย่างชัดเจน
     /// </summary>
     public static class Stutter
@@ -89,7 +89,7 @@ namespace FrameX.Tweaks
             if ((s.ThrottleMask > 0 && (s.ThrottleMask & Sampler.NvThermalMask) != 0) || s.GpuHotspotC >= 105) yield return ("sys:thermal", "การ์ดจอร้อนจนลดความเร็ว", "ทำความสะอาดฝุ่น, เพิ่มรอบพัดลม");
             if (s.CpuPerf > 0 && s.CpuPerf < 70) yield return ("sys:cpuslow", "CPU ถูกลดความเร็ว", "ตรวจความร้อน CPU / power plan / โน้ตบุ๊กเสียบสายชาร์จ");
             if ((s.RamAvailMB >= 0 && s.RamAvailMB < 500) || s.CommitPct >= 95) yield return ("sys:ram", "RAM ของเครื่องใกล้เต็ม", "ปิดโปรแกรมที่ไม่ใช้ระหว่างเล่น, เปิด booster.memory, ให้ Windows จัดการ pagefile (sys.pagefile) หรือเพิ่ม RAM");
-            if (s.NuiCpu >= 10) yield return ("sys:nui", "NUI ของเซิร์ฟ (HUD/โทรศัพท์) กิน CPU", "ปิด HUD/โทรศัพท์ที่ไม่ใช้ — เป็นที่สคริปต์ของเซิร์ฟ");
+            if (s.NuiCpu >= 10) yield return ("sys:nui", "NUI ของเซิร์ฟเวอร์ (HUD/โทรศัพท์) กิน CPU", "ปิด HUD/โทรศัพท์ที่ไม่ใช้ — เป็นที่สคริปต์ของเซิร์ฟเวอร์");
         }
 
         /// <param name="samples">ค่าทุก 1 วินาทีจาก Sampler (TrackOthers = true)</param>
@@ -169,15 +169,15 @@ namespace FrameX.Tweaks
                     s.Fix));
             }
             if (groups.Count == 0 && perMin >= 1)
-                f.Add(new Finding("INFO", "สาเหตุกระตุก", "ไม่พบโปรแกรม/ปัจจัยในเครื่องที่เกิดพร้อมกับการกระตุก — มักเป็นการโหลด asset ของเซิร์ฟ (MLO/รถ addon) หรือสคริปต์ของเซิร์ฟ",
-                    "ดู 'วิเคราะห์เซิร์ฟ' (asset ระหว่างเล่น) หรือ 'วิเคราะห์ว่าสคริปต์ไหนกิน FPS (profiler)'"));
+                f.Add(new Finding("INFO", "สาเหตุกระตุก", "ไม่พบโปรแกรม/ปัจจัยในเครื่องที่เกิดพร้อมกับการกระตุก — มักเป็นการโหลด asset ของเซิร์ฟเวอร์ (MLO/รถ addon) หรือสคริปต์ของเซิร์ฟเวอร์",
+                    "ดู 'วิเคราะห์เซิร์ฟเวอร์' (asset ระหว่างเล่น) หรือ 'วิเคราะห์ว่าสคริปต์ไหนกิน FPS (profiler)'"));
             return f;
         }
     }
 
     /// <summary>
     /// ประวัติ FPS จากการเล่นจริง (Auto mode + PresentMon เก็บให้ทุกครั้งที่เล่นเกิน 3 นาที)
-    /// เทียบแยกเซิร์ฟ / ก่อน-หลังเปลี่ยน driver / ก่อน-หลังเปลี่ยนชุด tweak — ไม่ต้องกดวัดเอง
+    /// เทียบแยกเซิร์ฟเวอร์ / ก่อน-หลังเปลี่ยน driver / ก่อน-หลังเปลี่ยนชุด tweak — ไม่ต้องกดวัดเอง
     /// </summary>
     public static class FpsHistory
     {
@@ -220,9 +220,9 @@ namespace FrameX.Tweaks
         }
 
         private static double Pct(double before, double after) => before <= 0 ? 0 : (after - before) / before * 100;
-        private static string Srv(Point p) => string.IsNullOrEmpty(p.Label) ? "ไม่ทราบเซิร์ฟ" : p.Label;
+        private static string Srv(Point p) => string.IsNullOrEmpty(p.Label) ? "ไม่ทราบเซิร์ฟเวอร์" : p.Label;
 
-        /// <summary>เทียบก่อน/หลัง: ใช้เซิร์ฟเดียวกันถ้ามี (คนละเซิร์ฟ FPS ต่างกันเองอยู่แล้ว)</summary>
+        /// <summary>เทียบก่อน/หลัง: ใช้เซิร์ฟเวอร์เดียวกันถ้ามี (คนละเซิร์ฟเวอร์ FPS ต่างกันเองอยู่แล้ว)</summary>
         private static (double before, double after, int nb, int na, bool sameServer) Compare(List<Point> before, List<Point> after)
         {
             var servers = new HashSet<string>(after.Select(x => x.Server).Where(x => x != ""));
@@ -240,15 +240,15 @@ namespace FrameX.Tweaks
             if (withB.Count == 0) return f;
             var recent = withB.Skip(Math.Max(0, withB.Count - 5)).ToList();
             double cpu = recent.Average(x => x.CpuBound), gpu = recent.Average(x => x.GpuBound);
-            const string CpuFix = "ลด Distance Scaling / Extended Distance Scaling / Population Density ในเกม (หรือใช้กราฟิก Competitive), ปิดโปรแกรมเบื้องหลัง (เร่งเกม), ดูว่าสคริปต์ไหนของเซิร์ฟกิน FPS (profiler) — ลด MSAA/เงา/ความละเอียดแทบไม่ช่วย";
+            const string CpuFix = "ลด Distance Scaling / Extended Distance Scaling / Population Density ในเกม (หรือใช้กราฟิก Competitive), ปิดโปรแกรมเบื้องหลัง (เร่งเกม), ดูว่าสคริปต์ไหนของเซิร์ฟเวอร์กิน FPS (profiler) — ลด MSAA/เงา/ความละเอียดแทบไม่ช่วย";
             const string GpuFix = "ลด MSAA, Grass, Shadow, Reflection, Post FX หรือความละเอียด (หรือใช้กราฟิก Competitive/FPS) — ค่าที่กิน CPU อย่าง Distance Scaling ลดไปก็ไม่ช่วยมาก";
             if (cpu >= 60) f.Add(new Finding("WARN", "คอขวด", $"{recent.Count} ครั้งที่เล่นล่าสุด: ติดที่ CPU {cpu:0}% ของเฟรม (ติดการ์ดจอ {gpu:0}%) — การ์ดจอรอ CPU อยู่", CpuFix));
             else if (gpu >= 60) f.Add(new Finding("INFO", "คอขวด", $"{recent.Count} ครั้งที่เล่นล่าสุด: ติดที่การ์ดจอ {gpu:0}% ของเฟรม (ติด CPU {cpu:0}%) — การ์ดจอทำงานเต็มที่", GpuFix));
-            else f.Add(new Finding("INFO", "คอขวด", $"{recent.Count} ครั้งที่เล่นล่าสุด: ติด CPU {cpu:0}% · ติดการ์ดจอ {gpu:0}% ของเฟรม — สลับกันไปตามจุดในแมพ", "ลดทั้งค่าที่กิน CPU (Distance Scaling) และการ์ดจอ (MSAA/เงา) อย่างละนิด"));
+            else f.Add(new Finding("INFO", "คอขวด", $"{recent.Count} ครั้งที่เล่นล่าสุด: ติด CPU {cpu:0}% · ติดการ์ดจอ {gpu:0}% ของเฟรม — สลับกันไปตามจุดในแมป", "ลดทั้งค่าที่กิน CPU (Distance Scaling) และการ์ดจอ (MSAA/เงา) อย่างละนิด"));
             var bySrv = withB.GroupBy(Srv).Where(g => g.Count() >= 1).Select(g => (name: g.Key, n: g.Count(), cpu: g.Average(x => x.CpuBound), gpu: g.Average(x => x.GpuBound))).ToList();
             if (bySrv.Count >= 2 && bySrv.Any(x => x.cpu >= 60) && bySrv.Any(x => x.gpu >= 60))
                 foreach (var s in bySrv.Where(x => x.cpu >= 60 || x.gpu >= 60))
-                    f.Add(new Finding("INFO", "คอขวด", $"{s.name}: ติด{(s.cpu >= 60 ? $" CPU {s.cpu:0}%" : $"การ์ดจอ {s.gpu:0}%")} ของเฟรม ({s.n} ครั้ง) — ตั้งกราฟิกแยกให้เซิร์ฟนี้ได้ (เซิร์ฟของฉัน)", s.cpu >= 60 ? CpuFix : GpuFix));
+                    f.Add(new Finding("INFO", "คอขวด", $"{s.name}: ติด{(s.cpu >= 60 ? $" CPU {s.cpu:0}%" : $"การ์ดจอ {s.gpu:0}%")} ของเฟรม ({s.n} ครั้ง) — ตั้งกราฟิกแยกให้เซิร์ฟเวอร์นี้ได้ (เซิร์ฟเวอร์ของฉัน)", s.cpu >= 60 ? CpuFix : GpuFix));
             return f;
         }
 
@@ -273,22 +273,22 @@ namespace FrameX.Tweaks
                 var c = Compare(before, after);
                 double d = Pct(c.before, c.after);
                 if (c.nb > 0 && Math.Abs(d) >= 8)
-                    f.Add(new Finding(d < 0 ? "WARN" : "OK", "แนวโน้ม", $"FPS 3 ครั้งล่าสุด {(d < 0 ? "ลดลง" : "เพิ่มขึ้น")} {Math.Abs(d):0}% ({c.before:0} → {c.after:0}){(c.sameServer ? " — เทียบเซิร์ฟเดียวกัน" : " — คนละเซิร์ฟกัน ตัวเลขอาจไม่ตรงนัก")}",
+                    f.Add(new Finding(d < 0 ? "WARN" : "OK", "แนวโน้ม", $"FPS 3 ครั้งล่าสุด {(d < 0 ? "ลดลง" : "เพิ่มขึ้น")} {Math.Abs(d):0}% ({c.before:0} → {c.after:0}){(c.sameServer ? " — เทียบเซิร์ฟเวอร์เดียวกัน" : " — คนละเซิร์ฟเวอร์กัน ตัวเลขอาจไม่ตรงนัก")}",
                         d < 0 ? "ดูรายการ driver / tweak ที่เปลี่ยนด้านล่าง, ล้าง cache FiveM, ตรวจความร้อน (สุขภาพเครื่อง)" : ""));
             }
             // ---- คอขวด: ติด CPU หรือการ์ดจอ (บอกว่าควรลดค่ากราฟิกตัวไหน)
             f.AddRange(BoundFindings(pts));
-            // ---- แยกเซิร์ฟ
+            // ---- แยกเซิร์ฟเวอร์
             var bySrv = pts.GroupBy(Srv).Select(g => (name: g.Key, n: g.Count(), avg: g.Average(x => x.Avg), low: g.Average(x => x.Low1))).OrderByDescending(x => x.n).Take(6).ToList();
             if (bySrv.Count >= 2)
             {
-                foreach (var s in bySrv) f.Add(new Finding("INFO", "แยกเซิร์ฟ", $"{s.name}: FPS เฉลี่ย {s.avg:0} · 1% low {s.low:0} ({s.n} ครั้ง)"));
+                foreach (var s in bySrv) f.Add(new Finding("INFO", "แยกเซิร์ฟเวอร์", $"{s.name}: FPS เฉลี่ย {s.avg:0} · 1% low {s.low:0} ({s.n} ครั้ง)"));
                 var withN = bySrv.Where(x => x.n >= 2).ToList();
                 if (withN.Count >= 2 && withN.Max(x => x.avg) >= withN.Min(x => x.avg) * 1.4)
                 {
                     var lo = withN.OrderBy(x => x.avg).First();
-                    f.Add(new Finding("WARN", "แยกเซิร์ฟ", $"{lo.name} FPS ต่ำกว่าเซิร์ฟอื่นชัดเจน ({lo.avg:0} vs สูงสุด {withN.Max(x => x.avg):0}) — เครื่องเดียวกัน ต่างกันที่เซิร์ฟ",
-                        "เซิร์ฟนี้มี MLO/รถ addon/สคริปต์หนัก: ตั้งกราฟิกแยกให้เซิร์ฟนี้ (เซิร์ฟของฉัน) หรือดูว่าสคริปต์ไหนกิน FPS (profiler)"));
+                    f.Add(new Finding("WARN", "แยกเซิร์ฟเวอร์", $"{lo.name} FPS ต่ำกว่าเซิร์ฟเวอร์อื่นชัดเจน ({lo.avg:0} vs สูงสุด {withN.Max(x => x.avg):0}) — เครื่องเดียวกัน ต่างกันที่เซิร์ฟเวอร์",
+                        "เซิร์ฟเวอร์นี้มี MLO/รถ addon/สคริปต์หนัก: ตั้งกราฟิกแยกให้เซิร์ฟเวอร์นี้ (เซิร์ฟเวอร์ของฉัน) หรือดูว่าสคริปต์ไหนกิน FPS (profiler)"));
                 }
             }
             // ---- ก่อน/หลังเปลี่ยน driver การ์ดจอ
@@ -303,7 +303,7 @@ namespace FrameX.Tweaks
                 double d = Pct(c.before, c.after);
                 shown++;
                 string lvl = d <= -7 ? "WARN" : d >= 7 ? "OK" : "INFO";
-                f.Add(new Finding(lvl, "driver", $"เปลี่ยน driver การ์ดจอ {pts[i].Time:d MMM} ({ShortDriver(od)} → {ShortDriver(nd)}): FPS {c.before:0} → {c.after:0} ({d:+0;-0;0}%)" + (c.sameServer ? "" : " — คนละเซิร์ฟ เทียบได้คร่าว ๆ"),
+                f.Add(new Finding(lvl, "driver", $"เปลี่ยน driver การ์ดจอ {pts[i].Time:d MMM} ({ShortDriver(od)} → {ShortDriver(nd)}): FPS {c.before:0} → {c.after:0} ({d:+0;-0;0}%)" + (c.sameServer ? "" : " — คนละเซิร์ฟเวอร์ เทียบได้คร่าว ๆ"),
                     d <= -7 ? "driver ใหม่อาจช้ากว่า — ลองล้าง shader cache (sys.temp) + cache FiveM ก่อน ถ้ายังช้าให้ถอยกลับ driver เดิมด้วย DDU" : ""));
             }
             // ---- ก่อน/หลังเปลี่ยนชุด tweak
@@ -322,7 +322,7 @@ namespace FrameX.Tweaks
                 string what = (added.Count > 0 ? "เพิ่ม " + Names(added) : "") + (added.Count > 0 && removed.Count > 0 ? " · " : "") + (removed.Count > 0 ? "เอาออก " + Names(removed) : "");
                 shown++;
                 string lvl = d <= -7 ? "WARN" : d >= 7 ? "OK" : "INFO";
-                f.Add(new Finding(lvl, "tweak", $"ชุด tweak เปลี่ยน {pts[i].Time:d MMM} ({what}): FPS {c.before:0} → {c.after:0} ({d:+0;-0;0}%)" + (c.sameServer ? "" : " — คนละเซิร์ฟ เทียบได้คร่าว ๆ"),
+                f.Add(new Finding(lvl, "tweak", $"ชุด tweak เปลี่ยน {pts[i].Time:d MMM} ({what}): FPS {c.before:0} → {c.after:0} ({d:+0;-0;0}%)" + (c.sameServer ? "" : " — คนละเซิร์ฟเวอร์ เทียบได้คร่าว ๆ"),
                     d <= -7 ? "ลองย้อน tweak ที่เพิ่งเพิ่มทีละตัว (ปิดสวิตช์) หรือใช้ A/B test เพื่อยืนยัน" : d >= 7 ? "" : "ต่างกันน้อย — อยู่ในช่วงที่ FPS แกว่งเองได้"));
             }
             return f;

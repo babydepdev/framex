@@ -10,7 +10,7 @@ using FrameX.Core;
 
 namespace FrameX.Tweaks
 {
-    /// <summary>การเข้าเซิร์ฟ 1 ครั้ง (อ่านจาก CitizenFX_log_*.log)</summary>
+    /// <summary>การเข้าเซิร์ฟเวอร์ 1 ครั้ง (อ่านจาก CitizenFX_log_*.log)</summary>
     public sealed class JoinSession
     {
         public string LogFile, ServerKey = "", ServerLabel = "", Host = "";
@@ -38,7 +38,7 @@ namespace FrameX.Tweaks
         private static double Sec(double ms) => ms < 0 ? -1 : Math.Round(ms / 1000, 1);
     }
 
-    /// <summary>เครื่องมือเฉพาะ FiveM: วิเคราะห์เซิร์ฟจาก log, เวลาเข้าเซิร์ฟ, ล้างไฟล์ build เก่า, NUI storage, plugins (ReShade), update channel</summary>
+    /// <summary>เครื่องมือเฉพาะ FiveM: วิเคราะห์เซิร์ฟเวอร์จาก log, เวลาเข้าเซิร์ฟเวอร์, ล้างไฟล์ build เก่า, NUI storage, plugins (ReShade), update channel</summary>
     public static class FiveMInsight
     {
         // ================================================================ อ่าน log
@@ -60,7 +60,7 @@ namespace FrameX.Tweaks
             return f.CreationTime;
         }
 
-        /// <summary>ลบข้อมูลระบุตัวตนออกจากข้อความที่ผู้ใช้อาจคัดลอกส่งคนอื่น: IP (v4/v6), query ใน URL (token), path โปรไฟล์ (ชื่อผู้ใช้), ชื่อเครื่อง</summary>
+        /// <summary>ลบข้อมูลระบุตัวตนออกจากข้อความที่ผู้ใช้อาจคัดลอกส่งคนอื่น: IP (v4/v6), query ใน URL (token), path โพรไฟล์ (ชื่อผู้ใช้), ชื่อเครื่อง</summary>
         public static string Redact(string s) => Redact(s, 160);
 
         public static string Redact(string s, int max)
@@ -96,7 +96,7 @@ namespace FrameX.Tweaks
             }
         }
 
-        /// <summary>แยกการเข้าเซิร์ฟแต่ละครั้งใน log ไฟล์หนึ่ง</summary>
+        /// <summary>แยกการเข้าเซิร์ฟเวอร์แต่ละครั้งใน log ไฟล์หนึ่ง</summary>
         public static List<JoinSession> ParseLog(string path)
         {
             var fi = new FileInfo(path);
@@ -137,7 +137,7 @@ namespace FrameX.Tweaks
 
                 bool reqVars = msg.StartsWith("OnConnectionProgress: Requesting server variables", StringComparison.Ordinal);
                 bool connecting = msg.StartsWith("OnConnectionProgress: Connecting to server", StringComparison.Ordinal);
-                // เริ่มการเข้าเซิร์ฟใหม่: Requesting server variables (หรือ Connecting โดยไม่มีขั้นแรก เช่น reconnect)
+                // เริ่มการเข้าเซิร์ฟเวอร์ใหม่: Requesting server variables (หรือ Connecting โดยไม่มีขั้นแรก เช่น reconnect)
                 if (reqVars || (connecting && (cur == null || tOk >= 0)))
                 {
                     Close();
@@ -194,7 +194,7 @@ namespace FrameX.Tweaks
 
         private static string Key(List<string> res)
         {
-            // resource ต้นรายการมักคงที่ (framework/lib) แม้เซิร์ฟเพิ่ม resource ใหม่ท้าย ๆ
+            // resource ต้นรายการมักคงที่ (framework/lib) แม้เซิร์ฟเวอร์เพิ่ม resource ใหม่ท้าย ๆ
             string basis = string.Join(",", res.Take(15).Select(r => r.ToLowerInvariant()));
             using (var sha = SHA1.Create())
                 return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(basis))).Replace("-", "").Substring(0, 8).ToLowerInvariant();
@@ -202,7 +202,7 @@ namespace FrameX.Tweaks
 
         private static readonly HashSet<string> CommonPrefix = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "es", "esx", "qb", "ox", "pma", "mapmanager", "spawnmanager", "sessionmanager", "monitor", "oxmysql", "mysql", "screenshot", "chat", "hardcap", "baseevents", "yarn", "webpack" };
 
-        /// <summary>ชื่อเรียกเซิร์ฟจาก prefix ของ resource ที่เจอบ่อยที่สุด (เช่น "Ex_ / azael_")</summary>
+        /// <summary>ชื่อเรียกเซิร์ฟเวอร์จาก prefix ของ resource ที่เจอบ่อยที่สุด (เช่น "Ex_ / azael_")</summary>
         private static string Label(List<string> res)
         {
             var pre = res.Select(r => Regex.Match(r, @"^([A-Za-z0-9]+)[_\-.]").Groups[1].Value)
@@ -240,37 +240,37 @@ namespace FrameX.Tweaks
 
         private static double D(JObj o, string k) { try { return o[k] == null ? -1 : Convert.ToDouble(o[k], Fmo.IC); } catch { return -1; } }
 
-        /// <summary>วิเคราะห์ราย server: เวลาเข้า, error ของสคริปต์, ค้าง, โหลด asset ระหว่างเล่น, ดาวน์โหลดล้มเหลว — แยกว่าเป็นที่เซิร์ฟหรือเครื่อง</summary>
+        /// <summary>วิเคราะห์ราย server: เวลาเข้า, error ของสคริปต์, ค้าง, โหลด asset ระหว่างเล่น, ดาวน์โหลดล้มเหลว — แยกว่าเป็นที่เซิร์ฟเวอร์หรือเครื่อง</summary>
         public static List<Finding> ServerFindings(int days = 30)
         {
             var f = new List<Finding>();
             var ss = Sessions(days);
             if (ss.Count == 0)
             {
-                f.Add(new Finding("INFO", "เซิร์ฟ", $"ไม่พบประวัติการเข้าเซิร์ฟใน log {days} วันล่าสุด", "เข้าเซิร์ฟสักครั้งแล้วกลับมาดู (FiveM เก็บ log ไว้ใน FiveM.app\\logs)"));
+                f.Add(new Finding("INFO", "เซิร์ฟเวอร์", $"ไม่พบประวัติการเข้าเซิร์ฟเวอร์ใน log {days} วันล่าสุด", "เข้าเซิร์ฟเวอร์สักครั้งแล้วกลับมาดู (FiveM เก็บ log ไว้ใน FiveM.app\\logs)"));
                 return f;
             }
             var groups = ss.GroupBy(s => s.Str("Server") ?? "").OrderByDescending(g => g.Sum(x => Math.Max(0, D(x, "PlayMinutes")))).ToList();
             var rates = new List<(string label, double errH, double stallH, double assetH, double hours)>();
             foreach (var g in groups)
             {
-                var label = string.IsNullOrEmpty(g.Last().Str("Label")) ? "(เซิร์ฟที่ระบุไม่ได้)" : g.Last().Str("Label");
+                var label = string.IsNullOrEmpty(g.Last().Str("Label")) ? "(เซิร์ฟเวอร์ที่ระบุไม่ได้)" : g.Last().Str("Label");
                 string host = g.Select(x => x.Str("Host")).FirstOrDefault(h => !string.IsNullOrEmpty(h));
                 double hours = g.Sum(x => Math.Max(0, D(x, "PlayMinutes"))) / 60;
                 double err = g.Sum(x => Math.Max(0, D(x, "ScriptErrors"))), stall = g.Sum(x => Math.Max(0, D(x, "Stalls"))), stallSec = g.Sum(x => Math.Max(0, D(x, "StallSec")));
                 double asset = g.Sum(x => Math.Max(0, D(x, "InGameAssetLoads"))), fail = g.Sum(x => Math.Max(0, D(x, "DownloadFailures")));
                 var joins = g.Where(x => D(x, "TotalSec") > 0).ToList();
                 string head = $"{label}{(host != null ? " · " + host : "")} — เข้า {g.Count()} ครั้ง, เล่นรวม {hours:0.0} ชม.";
-                f.Add(new Finding("INFO", "เซิร์ฟ", head));
+                f.Add(new Finding("INFO", "เซิร์ฟเวอร์", head));
 
                 if (joins.Count > 0)
                 {
                     var tot = joins.Select(x => D(x, "TotalSec")).ToList();
                     var last = joins.Last();
-                    string phases = $"โหลด resource {D(last, "DownloadSec"):0.#}s ({D(last, "DownloadedMiB"):0.#} MiB ใหม่) · เชื่อมต่อ {D(last, "ConnectSec"):0.#}s · โหลดแมพ/สคริปต์ {D(last, "ScriptsSec"):0.#}s";
+                    string phases = $"โหลด resource {D(last, "DownloadSec"):0.#}s ({D(last, "DownloadedMiB"):0.#} MiB ใหม่) · เชื่อมต่อ {D(last, "ConnectSec"):0.#}s · โหลดแมป/สคริปต์ {D(last, "ScriptsSec"):0.#}s";
                     double dlSec = D(last, "DownloadSec"), mib = D(last, "DownloadedMiB");
                     string fix = dlSec > 60 && mib < 50 ? "โหลด resource นานทั้งที่ดาวน์โหลดน้อย = อ่านไฟล์/cache ช้า: ใช้ SSD, เปิด fivem.defender, อย่าล้าง cache บ่อย" :
-                                 mib >= 200 ? "ครั้งนี้ดาวน์โหลดใหม่เยอะ (cache ถูกล้างหรือเซิร์ฟอัปเดต) ครั้งถัดไปควรเร็วขึ้น" : "";
+                                 mib >= 200 ? "ครั้งนี้ดาวน์โหลดใหม่เยอะ (cache ถูกล้างหรือเซิร์ฟเวอร์อัปเดต) ครั้งถัดไปควรเร็วขึ้น" : "";
                     f.Add(new Finding(Stat.Median(tot) > 180 ? "WARN" : "OK", "เวลาเข้า", $"ล่าสุด {D(last, "TotalSec"):0} วินาที (median {Stat.Median(tot):0}s จาก {joins.Count} ครั้ง) — {phases}", fix));
                 }
                 if (hours >= 0.1)
@@ -278,26 +278,26 @@ namespace FrameX.Tweaks
                     double errH = err / hours, stallH = stall / hours, assetH = asset / hours;
                     rates.Add((label, errH, stallH, assetH, hours));
                     var top = g.SelectMany(x => (x["TopErrors"] as List<object> ?? new List<object>()).Select(o => Convert.ToString(o, Fmo.IC))).Take(4).ToList();
-                    if (err > 0) f.Add(new Finding(errH >= 30 ? "WARN" : "INFO", "สคริปต์", $"SCRIPT ERROR {err:0} ครั้ง ({errH:0.#}/ชม.) จาก resource: {string.Join(", ", top)}", "เป็น bug ของสคริปต์ฝั่งเซิร์ฟ — แก้ที่เครื่องไม่ได้ แจ้งแอดมินพร้อมชื่อ resource (error ถี่ ๆ ทำให้ frame time แกว่งได้)"));
-                    if (stall > 0) f.Add(new Finding(stallH >= 4 ? "BAD" : "WARN", "ค้าง", $"เกมค้างเพราะสคริปต์บังคับโหลด (LoadObjectsNow ฯลฯ) {stall:0} ครั้ง รวม {stallSec:0.#} วินาที ({stallH:0.#}/ชม.)", "สคริปต์ของเซิร์ฟสั่งโหลด object/interior ทันที (เช่นตอนวาร์ป/เข้าบ้าน) — เกิดจากเซิร์ฟ ถ้าดิสก์เป็น HDD จะค้างนานขึ้น"));
-                    if (assetH >= 200) f.Add(new Finding("WARN", "สตรีม", $"ระหว่างเล่นโหลด asset ใหม่จากเซิร์ฟ {asset:0} ไฟล์ ({assetH:0}/ชม.)", "รถ/เสื้อผ้า/MLO ที่ยังไม่อยู่ใน cache ถูกดาวน์โหลดตอนเจอครั้งแรก → texture ช้า/กระตุก ครั้งต่อไปจะดีขึ้น — อย่าล้าง cache FiveM บ่อย (ปิด fivem.autoclean ถ้าเล่นเซิร์ฟนี้ประจำ)"));
+                    if (err > 0) f.Add(new Finding(errH >= 30 ? "WARN" : "INFO", "สคริปต์", $"SCRIPT ERROR {err:0} ครั้ง ({errH:0.#}/ชม.) จาก resource: {string.Join(", ", top)}", "เป็น bug ของสคริปต์ฝั่งเซิร์ฟเวอร์ — แก้ที่เครื่องไม่ได้ แจ้งแอดมินพร้อมชื่อ resource (error ถี่ ๆ ทำให้ frame time แกว่งได้)"));
+                    if (stall > 0) f.Add(new Finding(stallH >= 4 ? "BAD" : "WARN", "ค้าง", $"เกมค้างเพราะสคริปต์บังคับโหลด (LoadObjectsNow ฯลฯ) {stall:0} ครั้ง รวม {stallSec:0.#} วินาที ({stallH:0.#}/ชม.)", "สคริปต์ของเซิร์ฟเวอร์สั่งโหลด object/interior ทันที (เช่นตอนวาร์ป/เข้าบ้าน) — เกิดจากเซิร์ฟเวอร์ ถ้าดิสก์เป็น HDD จะค้างนานขึ้น"));
+                    if (assetH >= 200) f.Add(new Finding("WARN", "สตรีม", $"ระหว่างเล่นโหลด asset ใหม่จากเซิร์ฟเวอร์ {asset:0} ไฟล์ ({assetH:0}/ชม.)", "รถ/เสื้อผ้า/MLO ที่ยังไม่อยู่ใน cache ถูกดาวน์โหลดตอนเจอครั้งแรก → texture ช้า/กระตุก ครั้งต่อไปจะดีขึ้น — อย่าล้าง cache FiveM บ่อย (ปิด fivem.autoclean ถ้าเล่นเซิร์ฟเวอร์นี้ประจำ)"));
                     else if (asset > 0) f.Add(new Finding("OK", "สตรีม", $"โหลด asset ระหว่างเล่น {assetH:0}/ชม. (ปกติ)"));
                 }
-                if (fail > 0) f.Add(new Finding(fail >= 20 ? "BAD" : "WARN", "ดาวน์โหลด", $"ดาวน์โหลดไฟล์จากเซิร์ฟไม่สำเร็จ {fail:0} ครั้ง{(host != null ? " (" + host + ")" : "")}", "ไฟล์ที่โหลดไม่ได้ = รถ/เสื้อผ้า/texture หายหรือล่องหน — ปัญหาที่ CDN ของเซิร์ฟหรือเส้นทางเน็ต: ลองเปลี่ยน DNS (net.dns), ปิด VPN/โปรแกรมกันไวรัสที่สแกนเว็บ, ถ้าเป็นทุกคนในเซิร์ฟให้แจ้งแอดมิน"));
+                if (fail > 0) f.Add(new Finding(fail >= 20 ? "BAD" : "WARN", "ดาวน์โหลด", $"ดาวน์โหลดไฟล์จากเซิร์ฟเวอร์ไม่สำเร็จ {fail:0} ครั้ง{(host != null ? " (" + host + ")" : "")}", "ไฟล์ที่โหลดไม่ได้ = รถ/เสื้อผ้า/texture หายหรือล่องหน — ปัญหาที่ CDN ของเซิร์ฟเวอร์หรือเส้นทางอินเทอร์เน็ต: ลองเปลี่ยน DNS (net.dns), ปิด VPN/โปรแกรมกันไวรัสที่สแกนเว็บ, ถ้าเป็นทุกคนในเซิร์ฟเวอร์ให้แจ้งแอดมิน"));
             }
 
-            // ---- เครื่องหรือเซิร์ฟ: เทียบระหว่างเซิร์ฟ
+            // ---- เครื่องหรือเซิร์ฟเวอร์: เทียบระหว่างเซิร์ฟเวอร์
             var solid = rates.Where(r => r.hours >= 0.5).ToList();
             if (solid.Count >= 2)
             {
                 var worst = solid.OrderByDescending(r => r.stallH * 10 + r.errH).First();
                 var best = solid.OrderBy(r => r.stallH * 10 + r.errH).First();
                 if (worst.label != best.label && (worst.stallH * 10 + worst.errH) > 3 * (best.stallH * 10 + best.errH) + 5)
-                    f.Insert(0, new Finding("WARN", "สรุป", $"ปัญหาน่าจะอยู่ที่เซิร์ฟ: {worst.label} ค้าง {worst.stallH:0.#}/ชม. error {worst.errH:0}/ชม. ขณะที่ {best.label} บนเครื่องเดียวกัน ค้าง {best.stallH:0.#}/ชม. error {best.errH:0}/ชม.", "ถ้ากระตุกเฉพาะเซิร์ฟนี้ การปรับ Windows ช่วยได้จำกัด — แจ้งแอดมินพร้อมผลนี้"));
-                else f.Insert(0, new Finding("INFO", "สรุป", "ทุกเซิร์ฟที่เล่นมีอาการใกล้เคียงกัน — ถ้ากระตุก น่าจะมาจากฝั่งเครื่อง (ดู 'วัด FPS' / 'Live monitor')"));
+                    f.Insert(0, new Finding("WARN", "สรุป", $"ปัญหาน่าจะอยู่ที่เซิร์ฟเวอร์: {worst.label} ค้าง {worst.stallH:0.#}/ชม. error {worst.errH:0}/ชม. ขณะที่ {best.label} บนเครื่องเดียวกัน ค้าง {best.stallH:0.#}/ชม. error {best.errH:0}/ชม.", "ถ้ากระตุกเฉพาะเซิร์ฟเวอร์นี้ การปรับ Windows ช่วยได้จำกัด — แจ้งแอดมินพร้อมผลนี้"));
+                else f.Insert(0, new Finding("INFO", "สรุป", "ทุกเซิร์ฟเวอร์ที่เล่นมีอาการใกล้เคียงกัน — ถ้ากระตุก น่าจะมาจากฝั่งเครื่อง (ดู 'วัด FPS' / 'Live monitor')"));
             }
             else if (solid.Count == 1)
-                f.Insert(0, new Finding("INFO", "สรุป", "มีข้อมูลเซิร์ฟเดียว — เทียบเครื่องกับเซิร์ฟได้แม่นขึ้นถ้าเล่นเซิร์ฟอื่นด้วยสักพัก", "ดูค่าราย ชม. ด้านล่าง: error/ค้าง/ดาวน์โหลดล้มเหลว เป็นฝั่งเซิร์ฟ ส่วน FPS/VRAM/DPC ดูจากเมนูวัด FPS"));
+                f.Insert(0, new Finding("INFO", "สรุป", "มีข้อมูลเซิร์ฟเวอร์เดียว — เทียบเครื่องกับเซิร์ฟเวอร์ได้แม่นขึ้นถ้าเล่นเซิร์ฟเวอร์อื่นด้วยสักพัก", "ดูค่าราย ชม. ด้านล่าง: error/ค้าง/ดาวน์โหลดล้มเหลว เป็นฝั่งเซิร์ฟเวอร์ ส่วน FPS/VRAM/DPC ดูจากเมนูวัด FPS"));
             return f;
         }
 
@@ -361,7 +361,7 @@ namespace FrameX.Tweaks
             }
             string reason = running ? "เกมเปิดอยู่ — เลือกเฉพาะไฟล์ที่เกมไม่ได้ใช้ตอนนี้" :
                             all.Any(x => x.SeenRecently) ? "จากประวัติการใช้งานที่ Auto mode บันทึกไว้ (30 วัน)" :
-                            "ยังไม่รู้ว่าไฟล์ไหนถูกใช้ — เปิด FiveM เข้าเซิร์ฟค้างไว้แล้วสั่งล้างอีกครั้ง (หรือเปิด Auto mode ให้บันทึกเอง)";
+                            "ยังไม่รู้ว่าไฟล์ไหนถูกใช้ — เปิด FiveM เข้าเซิร์ฟเวอร์ค้างไว้แล้วสั่งล้างอีกครั้ง (หรือเปิด Auto mode ให้บันทึกเอง)";
             return (remove, reason);
         }
 
@@ -386,11 +386,11 @@ namespace FrameX.Tweaks
                 }
                 catch (Exception e) { Fmo.Log($"  ลบ {f.Name} ไม่ได้: {e.Message}", LogLevel.WARN); }
             }
-            Fmo.Log($"คืนพื้นที่ {mb / 1024:0.0} GB (ถ้าเข้าเซิร์ฟที่ใช้ build อื่น FiveM จะสร้างไฟล์ใหม่เอง)", LogLevel.OK);
+            Fmo.Log($"คืนพื้นที่ {mb / 1024:0.0} GB (ถ้าเข้าเซิร์ฟเวอร์ที่ใช้ build อื่น FiveM จะสร้างไฟล์ใหม่เอง)", LogLevel.OK);
             return mb;
         }
 
-        // ================================================================ NUI storage ของเซิร์ฟที่ไม่ได้เล่นแล้ว
+        // ================================================================ NUI storage ของเซิร์ฟเวอร์ที่ไม่ได้เล่นแล้ว
         public sealed class NuiCtx { public string Path, Name; public double MB; public DateTime LastUsed; }
 
         public static List<NuiCtx> NuiContexts()
@@ -434,7 +434,7 @@ namespace FrameX.Tweaks
         public static int SetPlugins(bool enable) => MoveAside(PluginsDir, PluginsOff, enable, "plugins");
 
         // ================================================================ mods ฝั่ง client (FiveM.app\mods: .rpf กราฟิก/texture/เสียง) — ย้ายออก/คืน ไม่ลบ
-        // ใช้ได้เฉพาะเซิร์ฟที่ไม่บังคับ pure mode — texture/graphics mod เพิ่ม VRAM และเวลาโหลด
+        // ใช้ได้เฉพาะเซิร์ฟเวอร์ที่ไม่บังคับ pure mode — texture/graphics mod เพิ่ม VRAM และเวลาโหลด
         public static string ModsDir => System.IO.Path.Combine(FiveM.Paths().App, "mods");
         public static string ModsOff => System.IO.Path.Combine(FiveM.Paths().App, "mods.disabled-by-5m");
 
@@ -524,7 +524,7 @@ namespace FrameX.Tweaks
         }
 
         /// <summary>
-        /// ข้อความสั้นสำหรับวางใน Discord ของเซิร์ฟ — ข้อมูลที่แอดมินมักขอ (ไฟล์ที่โหลดไม่ได้, resource ที่ error, NUI หนัก)
+        /// ข้อความสั้นสำหรับวางใน Discord ของเซิร์ฟเวอร์ — ข้อมูลที่แอดมินมักขอ (ไฟล์ที่โหลดไม่ได้, resource ที่ error, NUI หนัก)
         /// ไม่มีข้อมูลส่วนตัว (ไม่มี IP / ชื่อบัญชี / ชื่อเครื่อง)
         /// </summary>
         public static string AdminText(int days = 30)
@@ -545,25 +545,25 @@ namespace FrameX.Tweaks
 
             var sb = new StringBuilder();
             sb.AppendLine($"**รายงานปัญหาฝั่งผู้เล่น** (จาก log ของ FiveM {days} วัน · FrameX)");
-            sb.AppendLine($"เซิร์ฟ: {last.Str("Label")}{(host != null ? " · CDN " + host : "")} — เข้า {g.Count()} ครั้ง, เล่น {hours:0.0} ชม.");
+            sb.AppendLine($"เซิร์ฟเวอร์: {last.Str("Label")}{(host != null ? " · CDN " + host : "")} — เข้า {g.Count()} ครั้ง, เล่น {hours:0.0} ชม.");
             if (fail > 0)
             {
-                sb.AppendLine($"• ดาวน์โหลดไฟล์จากเซิร์ฟไม่สำเร็จ {fail:0} ครั้ง{(reason != null ? " — " + reason : "")}");
+                sb.AppendLine($"• ดาวน์โหลดไฟล์จากเซิร์ฟเวอร์ไม่สำเร็จ {fail:0} ครั้ง{(reason != null ? " — " + reason : "")}");
                 if (files.Count > 0) sb.AppendLine($"  ตัวอย่างไฟล์: {string.Join(", ", files)}");
             }
             if (err > 0) sb.AppendLine($"• SCRIPT ERROR {err:0} ครั้ง ({(hours > 0 ? err / hours : err):0.#}/ชม.): {string.Join(", ", errs.Select(e => $"{e.Key} ×{e.n}"))}");
             if (stall > 0) sb.AppendLine($"• เกมค้างจากสคริปต์ (LoadObjectsNow ฯลฯ) {stall:0} ครั้ง รวม {stallSec:0.#} วินาที");
             if (hours >= 0.1 && asset > 0) sb.AppendLine($"• โหลด asset ระหว่างเล่น {asset / hours:0}/ชม. (รถ/เสื้อผ้า/MLO ที่ยังไม่อยู่ใน cache)");
-            if (D(last, "TotalSec") > 0) sb.AppendLine($"• เวลาเข้าเซิร์ฟ {D(last, "TotalSec"):0} วินาที (โหลด resource {D(last, "DownloadSec"):0.#}s / เชื่อมต่อ {D(last, "ConnectSec"):0.#}s / โหลดแมพ+สคริปต์ {D(last, "ScriptsSec"):0.#}s)");
+            if (D(last, "TotalSec") > 0) sb.AppendLine($"• เวลาเข้าเซิร์ฟเวอร์ {D(last, "TotalSec"):0} วินาที (โหลด resource {D(last, "DownloadSec"):0.#}s / เชื่อมต่อ {D(last, "ConnectSec"):0.#}s / โหลดแมป+สคริปต์ {D(last, "ScriptsSec"):0.#}s)");
 
-            // NUI จากการเล่นจริง (Auto mode) บนเซิร์ฟนี้
+            // NUI จากการเล่นจริง (Auto mode) บนเซิร์ฟเวอร์นี้
             var plays = PlayStats.History().Where(p => p.Str("Server") == g.Key).Select(p => p["Monitor"] as JObj).Where(m => m != null && D(m, "NuiCpu") >= 0).ToList();
             if (plays.Count > 0)
                 sb.AppendLine($"• NUI (HUD/โทรศัพท์/inventory) ใช้ CPU เฉลี่ย {plays.Average(m => D(m, "NuiCpu")):0.0}% / RAM {plays.Max(m => D(m, "NuiRamMB")):0} MB (ตัวเกม {plays.Where(m => D(m, "GameCpu") >= 0).Select(m => D(m, "GameCpu")).DefaultIfEmpty(-1).Average():0.0}%) จาก {plays.Count} รอบเล่น");
 
             var w = Fmo.Win;
             sb.AppendLine($"เครื่อง: {w?.Cpu} · {w?.Gpu} · RAM {w?.RamGB} GB · {w?.OSName} build {w?.Build} · FiveM channel {Channel()}");
-            if (fail == 0 && err == 0 && stall == 0) sb.AppendLine("(ไม่พบปัญหาฝั่งเซิร์ฟใน log — ถ้ากระตุก น่าจะมาจากเครื่องผู้เล่นเอง)");
+            if (fail == 0 && err == 0 && stall == 0) sb.AppendLine("(ไม่พบปัญหาฝั่งเซิร์ฟเวอร์ใน log — ถ้ากระตุก น่าจะมาจากเครื่องผู้เล่นเอง)");
             return sb.ToString().TrimEnd();
         }
 
@@ -580,7 +580,7 @@ namespace FrameX.Tweaks
                 double gb = rm.Sum(x => x.Bytes) / 1073741824.0;
                 if (gb >= 1) f.Add(new Finding("INFO", "ดิสก์", $"ไฟล์เกมของ build/client เก่าใน game-storage ประมาณ {gb:0.0} GB ที่ไม่ได้ใช้", "หน้า เครื่องมือ > ล้างไฟล์ build เก่าของ FiveM"));
                 double nui = NuiContexts().Where(x => (DateTime.Now - x.LastUsed).TotalDays > 30).Sum(x => x.MB);
-                if (nui >= 200) f.Add(new Finding("INFO", "ดิสก์", $"NUI storage ของเซิร์ฟที่ไม่ได้เข้าเกิน 30 วัน {nui:0} MB", "หน้า เครื่องมือ > ล้าง NUI storage เก่า"));
+                if (nui >= 200) f.Add(new Finding("INFO", "ดิสก์", $"NUI storage ของเซิร์ฟเวอร์ที่ไม่ได้เข้าเกิน 30 วัน {nui:0} MB", "หน้า เครื่องมือ > ล้าง NUI storage เก่า"));
             }
             catch { }
             try
@@ -593,7 +593,7 @@ namespace FrameX.Tweaks
                     int vramFull = recent.Count(p => (p["Flags"] as List<object> ?? new List<object>()).Any(x => Convert.ToString(x, Fmo.IC) == "VramFull"));
                     string big = string.Join(", ", mods.Files.Take(3).Select(x => $"{x.name} {x.bytes / 1048576.0:0} MB"));
                     f.Add(new Finding(vramFull >= 2 ? "WARN" : "INFO", "mods", $"มี mods ฝั่ง client {mods.Active} รายการ ({mods.ActiveBytes / 1073741824.0:0.0} GB) ใน FiveM.app\\mods — {big}" + (vramFull >= 2 ? $" · VRAM เต็ม {vramFull}/{recent.Count} ครั้งที่เล่นล่าสุด" : ""),
-                        "ใช้ได้เฉพาะเซิร์ฟที่อนุญาต — texture/graphics mod เพิ่ม VRAM และเวลาโหลด ถ้า FPS ต่ำ/texture หาย ลองปิด (หน้า เครื่องมือ > Mods ฝั่ง client — ย้ายออก ไม่ลบ)") { ActionId = "mods-off", ActionLabel = "ปิด mods" });
+                        "ใช้ได้เฉพาะเซิร์ฟเวอร์ที่อนุญาต — texture/graphics mod เพิ่ม VRAM และเวลาโหลด ถ้า FPS ต่ำ/texture หาย ลองปิด (หน้า เครื่องมือ > Mods ฝั่ง client — ย้ายออก ไม่ลบ)") { ActionId = "mods-off", ActionLabel = "ปิด mods" });
                 }
             }
             catch { }

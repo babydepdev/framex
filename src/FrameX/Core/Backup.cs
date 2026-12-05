@@ -166,7 +166,7 @@ namespace FrameX.Core
                 try { RestoreItem(i); ok++; }
                 catch (Exception e) { fail++; Fmo.Log("  ล้มเหลว: " + e.Message, LogLevel.ERR); }
             }
-            Fmo.Log($"กู้คืนเสร็จ: สำเร็จ {ok} / ล้มเหลว {fail}  (แนะนำให้รีสตาร์ทเครื่อง)", fail == 0 ? LogLevel.OK : LogLevel.WARN);
+            Fmo.Log($"กู้คืนเสร็จ: สำเร็จ {ok} / ล้มเหลว {fail}  (แนะนำให้รีสตาร์ตเครื่อง)", fail == 0 ? LogLevel.OK : LogLevel.WARN);
             return (ok, fail);
         }
 

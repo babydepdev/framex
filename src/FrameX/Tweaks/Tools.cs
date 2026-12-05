@@ -55,7 +55,7 @@ namespace FrameX.Tweaks
 
         /// <summary>
         /// โหลดทั้งไฟล์เข้าหน่วยความจำก่อน (GetByteArrayAsync) — HttpClient.Timeout จึงครอบคลุมทั้ง body
-        /// (GetStreamAsync + CopyTo ค้างได้ไม่มีกำหนดถ้าเน็ตหยุดกลางทาง) และไม่เหลือไฟล์ครึ่ง ๆ เมื่อล้มเหลว
+        /// (GetStreamAsync + CopyTo ค้างได้ไม่มีกำหนดถ้าอินเทอร์เน็ตหยุดกลางทาง) และไม่เหลือไฟล์ครึ่ง ๆ เมื่อล้มเหลว
         /// </summary>
         internal static void Download(string url, string dest)
         {
@@ -64,7 +64,7 @@ namespace FrameX.Tweaks
             using (var h = Http())
             {
                 try { data = h.GetByteArrayAsync(url).GetAwaiter().GetResult(); }
-                catch (TaskCanceledException) { throw new FmoException("ดาวน์โหลดไม่เสร็จภายในเวลาที่กำหนด (เน็ตช้าหรือหลุด) — ลองใหม่"); }
+                catch (TaskCanceledException) { throw new FmoException("ดาวน์โหลดไม่เสร็จภายในเวลาที่กำหนด (อินเทอร์เน็ตช้าหรือหลุด) — ลองใหม่"); }
             }
             File.WriteAllBytes(dest, data);
         }
@@ -260,7 +260,7 @@ namespace FrameX.Tweaks
         {
             string pm = EnsurePresentMon(confirm);
             var game = FiveM.GameProcesses();
-            if (game.Count == 0) throw new FmoException("FiveM ยังไม่ได้เปิด — เข้าเซิร์ฟ ยืนจุดเดิม แล้วกดวัด");
+            if (game.Count == 0) throw new FmoException("FiveM ยังไม่ได้เปิด — เข้าเซิร์ฟเวอร์ ยืนจุดเดิม แล้วกดวัด");
             string pname = game[0].ProcessName + ".exe";
             foreach (var g in game) g.Dispose();
             Directory.CreateDirectory(BenchDir);
@@ -383,7 +383,7 @@ namespace FrameX.Tweaks
             var net = Doctor.NetHistory();
             if (net.Count > 0)
             {
-                sb.Append("<h2>ทดสอบเครือข่าย</h2><table><tr><th>เวลา</th><th>Label</th><th>เซิร์ฟ</th><th>ping</th><th>jitter</th><th>loss</th><th>เราเตอร์</th><th>net tweak</th></tr>");
+                sb.Append("<h2>ทดสอบเครือข่าย</h2><table><tr><th>เวลา</th><th>Label</th><th>เซิร์ฟเวอร์</th><th>ping</th><th>jitter</th><th>loss</th><th>เราเตอร์</th><th>net tweak</th></tr>");
                 foreach (var x in net.Skip(Math.Max(0, net.Count - 20)))
                     sb.Append($"<tr><td>{E(x["Time"])}</td><td>{E(x["Label"])}</td><td>{E(x["Host"])}:{E(x["Port"])} ({E(x["Method"])})</td><td>{E(x["Avg"])} ms</td><td>{E(x["Jitter"])} ms</td><td>{E(x["Loss"])}%</td><td>{E(x["GatewayAvg"])} ms</td><td class='muted'>{E(string.Join(", ", (x["NetTweaks"] as List<object>) ?? new List<object>()))}</td></tr>");
                 sb.Append("</table>");
@@ -399,7 +399,7 @@ namespace FrameX.Tweaks
             try
             {
                 var sv = FiveMInsight.ServerFindings(30);
-                sb.Append("<h2>เซิร์ฟ FiveM (จาก log 30 วัน)</h2><table><tr><th>ระดับ</th><th>หมวด</th><th>รายละเอียด</th><th>วิธีแก้</th></tr>");
+                sb.Append("<h2>เซิร์ฟเวอร์ FiveM (จาก log 30 วัน)</h2><table><tr><th>ระดับ</th><th>หมวด</th><th>รายละเอียด</th><th>วิธีแก้</th></tr>");
                 foreach (var d in sv) sb.Append($"<tr><td class='{d.Level}'>{d.Level}</td><td>{E(d.Area)}</td><td>{E(d.Message)}</td><td class='muted'>{E(d.Fix)}</td></tr>");
                 sb.Append("</table>");
             }

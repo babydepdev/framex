@@ -143,7 +143,7 @@ namespace FrameX.Tweaks
                 Fmo.Log($"  {s.Name} ({s.Device}) {s.Width}x{s.Height} : {s.Hz}Hz -> {s.MaxHz}Hz", LogLevel.OK);
                 changed++;
             }
-            if (changed > 0) Fmo.Log("  ใช้เฉพาะโหมดที่จอรายงานว่ารองรับ (ผ่านการทดสอบของ driver แล้ว) — ถ้าภาพกระพริบ/ผิดปกติ ให้กด 'ย้อนกลับรายการนี้' หรือตั้งที่ Settings > Display > Advanced display", LogLevel.WARN);
+            if (changed > 0) Fmo.Log("  ใช้เฉพาะโหมดที่จอรายงานว่ารองรับ (ผ่านการทดสอบของ driver แล้ว) — ถ้าภาพกะพริบ/ผิดปกติ ให้กด 'ย้อนกลับรายการนี้' หรือตั้งที่ Settings > Display > Advanced display", LogLevel.WARN);
         }
 
         public static bool AllAtMax() { var s = Screens(); return s.Count > 0 && s.All(x => x.Hz >= x.MaxHz); }

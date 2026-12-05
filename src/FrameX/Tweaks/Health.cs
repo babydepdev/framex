@@ -7,7 +7,7 @@ using FrameX.Core;
 namespace FrameX.Tweaks
 {
     /// <summary>
-    /// หน้าสุขภาพเครื่อง: รวมผลจากทุกตัวตรวจ (เครื่อง / ค่าที่ถูกเปลี่ยนกลับ / การเล่นจริง / เซิร์ฟ / crash / พื้นที่) ไว้หน้าเดียว
+    /// หน้าสุขภาพเครื่อง: รวมผลจากทุกตัวตรวจ (เครื่อง / ค่าที่ถูกเปลี่ยนกลับ / การเล่นจริง / เซิร์ฟเวอร์ / crash / พื้นที่) ไว้หน้าเดียว
     /// เรียงจากเรื่องที่ควรแก้ก่อน และใส่ปุ่มแก้ให้รายการที่แก้ได้
     /// </summary>
     public static class Health
@@ -43,13 +43,13 @@ namespace FrameX.Tweaks
             });
             // ---- 2) ปัญหาที่เกิดซ้ำตอนเล่นจริง
             Add("สรุปการเล่นล่าสุด", 1, () => PlayStats.Recurring());
-            // ---- 2b) FPS ตกหลังเปลี่ยน driver/tweak, เซิร์ฟที่ FPS ต่ำผิดปกติ, สิ่งที่ทำให้กระตุกซ้ำ ๆ (เฉพาะเรื่องที่ควรดู)
+            // ---- 2b) FPS ตกหลังเปลี่ยน driver/tweak, เซิร์ฟเวอร์ที่ FPS ต่ำผิดปกติ, สิ่งที่ทำให้กระตุกซ้ำ ๆ (เฉพาะเรื่องที่ควรดู)
             Add("ประวัติ FPS", 1, () => FpsHistory.Findings(FpsHistory.Points()).Where(x => x.Level == "WARN" || x.Level == "BAD"));
             Add("สาเหตุกระตุก", 1, () => Stutter.Findings().Where(x => x.Level == "WARN" || x.Level == "BAD"));
             // ---- 3) เครื่อง (รวม overlay / RGB / พื้นที่ / update channel)
             Add("ตรวจเครื่อง", 2, () => Diagnostics.Run(Diagnostics.Detect()));
-            // ---- 4) เซิร์ฟจาก log
-            Add("อ่าน log ของเซิร์ฟ", 3, () => FiveMInsight.ServerFindings(30));
+            // ---- 4) เซิร์ฟเวอร์จาก log
+            Add("อ่าน log ของเซิร์ฟเวอร์", 3, () => FiveMInsight.ServerFindings(30));
             // ---- 5) crash
             Add("ตรวจ crash", 4, () => Doctor.Crashes(30));
             // ---- 6) โปรแกรมที่ชนกับ FiveM / Wi-Fi
@@ -88,7 +88,7 @@ namespace FrameX.Tweaks
                 if (f.ActionId == null && (f.Area == "VRAM" || f.Area == "ความร้อน" || f.Area == "DPC" || (src == 1 && f.Area == "เกิดซ้ำ"))) { f.ActionId = "monitor"; f.ActionLabel = "Live monitor"; }
             }
 
-            // ---- เรียง: ระดับ แล้วตามลำดับความสำคัญของแหล่ง (drift > การเล่นจริง > เครื่อง > เซิร์ฟ > crash)
+            // ---- เรียง: ระดับ แล้วตามลำดับความสำคัญของแหล่ง (drift > การเล่นจริง > เครื่อง > เซิร์ฟเวอร์ > crash)
             r.Items = all.OrderBy(x => Rank(x.f.Level)).ThenBy(x => x.source).Select(x => x.f)
                          .GroupBy(f => f.Level + "|" + f.Message).Select(g => g.First()).ToList();
             r.Bad = r.Items.Count(x => x.Level == "BAD"); r.Warn = r.Items.Count(x => x.Level == "WARN");
