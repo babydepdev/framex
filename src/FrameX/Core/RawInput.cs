@@ -15,9 +15,9 @@ namespace FrameX.Core
     {
         // ---------------------------------------------------------------- แปลง scan code -> ชื่อปุ่ม (ทดสอบใน SelfTest)
         /// <summary>
-        /// ชื่อปุ่มจาก scan code (set 1) — คืน null ถ้าไม่ใช่ปุ่มที่ overlay สนใจ
-        /// e0 = ปุ่มชุดขยาย (Ctrl/Alt ขวา, ลูกศร, ปุ่มมีเดีย) · e1 = Pause
-        /// "Enter" ไม่ได้วาด แต่ใช้ปิดโหมดซ่อนตอนพิมพ์แชท
+        /// ชื่อปุ่มจาก scan code (set 1) — คืน null ถ้าไม่ใช่ปุ่มที่ overlay รู้จัก
+        /// e0 = ปุ่มชุดขยาย (Ctrl/Alt ขวา, ลูกศร, Insert/Home/…, ปุ่มมีเดีย) · e1 = Pause
+        /// ปุ่มฝั่งขวาใช้ชื่อแยก (RCtrl / RAlt / RShift) จึงไม่ไปติดไฟปุ่มฝั่งซ้าย · ปุ่ม numpad ไม่แสดง
         /// </summary>
         public static string KeyFromScan(int makeCode, bool e0, bool e1)
         {
@@ -27,42 +27,40 @@ namespace FrameX.Core
                 switch (makeCode)
                 {
                     case 0x5B: return "Win";     // Win ซ้าย
+                    case 0x5C: return "RWin";
+                    case 0x5D: return "Menu";
+                    case 0x1D: return "RCtrl";
+                    case 0x38: return "RAlt";    // Alt ขวา / AltGr
                     case 0x1C: return "Enter";   // Enter ของ numpad
-                    default: return null;        // Ctrl/Alt ขวา, ลูกศร, Shift ปลอมของลูกศร (E0 2A), ปุ่มมีเดีย (E0 20/22/2E/30 ...)
+                    case 0x52: return "Ins";
+                    case 0x47: return "Home";
+                    case 0x49: return "PgUp";
+                    case 0x53: return "Del";
+                    case 0x4F: return "End";
+                    case 0x51: return "PgDn";
+                    case 0x48: return "Up";
+                    case 0x4B: return "Left";
+                    case 0x50: return "Down";
+                    case 0x4D: return "Right";
+                    default: return null;        // Shift ปลอมของลูกศร (E0 2A / E0 36), ปุ่มมีเดีย (E0 20/22/2E/30 ...), numpad /
                 }
             }
-            switch (makeCode)
-            {
-                case 0x01: return "Esc";
-                case 0x02: return "1";
-                case 0x03: return "2";
-                case 0x04: return "3";
-                case 0x05: return "4";
-                case 0x06: return "5";
-                case 0x0F: return "Tab";
-                case 0x10: return "Q";
-                case 0x11: return "W";
-                case 0x12: return "E";
-                case 0x13: return "R";
-                case 0x14: return "T";
-                case 0x3A: return "Caps";
-                case 0x1E: return "A";
-                case 0x1F: return "S";
-                case 0x20: return "D";
-                case 0x21: return "F";
-                case 0x22: return "G";
-                case 0x2A: return "Shift";   // Shift ซ้าย (ขวา = 0x36 ไม่แสดง)
-                case 0x2C: return "Z";
-                case 0x2D: return "X";
-                case 0x2E: return "C";
-                case 0x2F: return "V";
-                case 0x30: return "B";
-                case 0x1D: return "Ctrl";    // Ctrl ซ้าย
-                case 0x38: return "Alt";     // Alt ซ้าย
-                case 0x39: return "Space";
-                case 0x1C: return "Enter";
-                default: return null;
-            }
+            if (makeCode >= 0x3B && makeCode <= 0x44) return "F" + (makeCode - 0x3A);   // F1–F10
+            return makeCode >= 0 && makeCode < Plain.Length ? Plain[makeCode] : null;
+        }
+
+        // scan code ปกติ (ไม่มี E0) 0x00–0x58 -> ชื่อปุ่ม (null = ไม่แสดง เช่น numpad)
+        private static readonly string[] Plain = BuildPlain();
+        private static string[] BuildPlain()
+        {
+            var a = new string[0x59];
+            void Row(int first, params string[] names) { for (int i = 0; i < names.Length; i++) a[first + i] = names[i]; }
+            Row(0x01, "Esc", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "Back", "Tab");
+            Row(0x10, "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]", "Enter", "Ctrl");
+            Row(0x1E, "A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'", "`", "Shift", "\\");
+            Row(0x2C, "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "RShift");
+            a[0x38] = "Alt"; a[0x39] = "Space"; a[0x3A] = "Caps"; a[0x57] = "F11"; a[0x58] = "F12";
+            return a;
         }
 
         /// <summary>
