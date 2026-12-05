@@ -113,6 +113,7 @@ namespace FrameX.Ui
             SizeChanged += (s, e) => { Responsive(); UpdateCounts(); };
             StateChanged += (s, e) => Responsive();
             Closed += (s, e) => { Fmo.LogSink = null; _logTimer.Stop(); _pcPage?.HidePage(); try { _overlay?.Close(); } catch { } _overlay = null; try { _inputOverlay?.Close(); } catch { } _inputOverlay = null; try { _ioDialog?.Close(); } catch { } };
+            CrosshairHost.Attach(this);   // crosshair กลางจอ: เปิดเองตอนโหลด (ถ้าเปิดไว้) / ปิดพร้อมหน้าต่างนี้
             // Ctrl+F = ไปหน้าเครื่องมือแล้วค้นหา
             PreviewKeyDown += (s, e) =>
             {
@@ -1603,6 +1604,9 @@ namespace FrameX.Ui
             var ioTool = Switch("", "แถบปุ่มกด (คีย์บอร์ด + เมาส์)", "คีย์บอร์ดฝั่งซ้าย + เมาส์มุมจอ ให้คลิปที่อัดเห็นปุ่มที่กด · ไม่เก็บปุ่มที่กด · ซ่อนตอนพิมพ์แชท", InputSettings.Enabled, v => Guard(() => SetInputOverlay(v)));
             ioTool.Settings = () => Guard(ShowInputOverlaySettings); ioTool.Keywords = "input overlay keyboard mouse คีย์บอร์ด เมาส์ อัดคลิป obs ปุ่มกด";
             play.Add(ioTool);
+            var xhTool = Switch("", "Crosshair กลางจอ", "เป้ากลางจอระหว่างเล่น ตั้งค่าแบบ Valorant · นำเข้าโค้ด Valorant ได้ · เห็นเฉพาะโหมด Windowed Borderless", CrosshairHost.Enabled, v => Guard(() => Notify(CrosshairHost.SetEnabled(v), LogLevel.OK)));
+            xhTool.Settings = () => Guard(() => CrosshairHost.ShowEditor(this, () => _toolsPage?.Refresh())); xhTool.Keywords = "crosshair เป้า กากบาท เล็ง valorant overlay";
+            play.Add(xhTool);
             if (!FrameMeter.Available)
                 play.Add(Tool("", "ดาวน์โหลด PresentMon ของ Intel", "จำเป็นสำหรับตัวเลข FPS (ประวัติ FPS / มุมจอ / ทำไมเกมสะดุด)", G(() => RunBusy("ดาวน์โหลด PresentMon...", () => Tools.EnsurePresentMon(Confirm))), "presentmon download"));
             play.Add(Tool("", "Power plan", _curPlan != null ? "ใช้อยู่: " + _curPlan : "เลือก / เพิ่ม power plan (รวมชุด Atom)", G(ShowPower), "power plan พลังงาน"));
