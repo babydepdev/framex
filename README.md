@@ -12,7 +12,7 @@
 ไฟล์ยังไม่ได้ลงนามดิจิทัล Windows จึงเตือนก่อนเปิด:
 
 - เบราว์เซอร์บอกว่าไฟล์ "ไม่ค่อยมีคนดาวน์โหลด" → ในรายการดาวน์โหลดกด **…** → **เก็บไว้ (Keep)**
-- หน้าจอสีน้ำเงิน **"Windows protected your PC"** → กด **More info** → **Run anyway**
+- หน้าจอสีน้ำเงิน **"Windows protected your PC" / "Windows ปกป้องพีซีของคุณ"** (มีแค่ปุ่ม ไม่ต้องเรียกใช้) → กดตัวหนังสือ **More info / ข้อมูลเพิ่มเติม** ใต้ข้อความ → จะมีปุ่ม **Run anyway / เรียกใช้ต่อไป** โผล่ขึ้นมา → กดปุ่มนั้น
 - **"Smart App Control blocked…"** (Windows 11) → Windows Security → App & browser control → Smart App Control → ปิด (ปิดแล้วเปิดคืนไม่ได้ถ้าไม่ลง Windows ใหม่)
 - ไฟล์หายเอง / แจ้งว่าเจอไวรัส → Windows Security → Virus & threat protection → Protection history → เลือกรายการ FrameX → **Allow / Restore**
 - ติดตั้งลง Program Files ต้องใช้บัญชี admin (เครื่องร้านเน็ตมักติดตั้งไม่ได้)
