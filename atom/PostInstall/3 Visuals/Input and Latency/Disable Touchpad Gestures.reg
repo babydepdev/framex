@@ -1,8 +1,0 @@
-Windows Registry Editor Version 5.00
-
-[HKEY_CURRENT_USER\SOFTWARE\Microsoft\Windows\CurrentVersion\PrecisionTouchPad]
-"ThreeFingerSlideEnabled"=dword:00000000
-"ThreeFingerTapEnabled"=dword:00000000
-"FourFingerSlideEnabled"=dword:00000000
-"FourFingerTapEnabled"=dword:00000000
-"MultiFingerGestureFlags"=dword:00000000

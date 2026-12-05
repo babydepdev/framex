@@ -1,2 +1,0 @@
-# Atom scripts: store byte-for-byte (many .reg files are UTF-16, .bat must keep CRLF)
-atom/** -text

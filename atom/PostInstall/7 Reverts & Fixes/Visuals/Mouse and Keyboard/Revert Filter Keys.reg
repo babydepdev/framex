@@ -1,8 +1,0 @@
-Windows Registry Editor Version 5.00
-
-[HKEY_CURRENT_USER\Control Panel\Accessibility\Keyboard Response]
-"Flags"="126"
-"AutoRepeatRate"="0"
-"AutoRepeatDelay"="0"
-"BounceTime"="0"
-"DelayBeforeAcceptance"="0"

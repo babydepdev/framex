@@ -1,6 +1,0 @@
-Windows Registry Editor Version 5.00
-
-[HKEY_CURRENT_USER\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced]
-"SnapAssist"=dword:00000000
-"JointResize"=dword:00000000
-"SnapFill"=dword:00000000

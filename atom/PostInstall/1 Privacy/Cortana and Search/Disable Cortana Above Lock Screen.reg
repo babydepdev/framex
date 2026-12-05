@@ -1,9 +1,0 @@
-Windows Registry Editor Version 5.00
-
-; Prevent Cortana above lock screen
-[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\Windows Search]
-"AllowCortanaAboveLock"=dword:00000000
-
-[HKEY_CURRENT_USER\SOFTWARE\Microsoft\Windows\CurrentVersion\Search]
-"HasAboveLockSearchProvider"=dword:00000000
-"AboveLockSearchProviderStatus"=dword:00000000

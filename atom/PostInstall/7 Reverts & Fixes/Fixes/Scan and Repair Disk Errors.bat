@@ -1,1 +1,0 @@
-chkdsk C: /r

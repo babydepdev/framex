@@ -1,5 +1,0 @@
-Windows Registry Editor Version 5.00
-
-[HKEY_CURRENT_USER\SOFTWARE\Microsoft\Windows\CurrentVersion\PrecisionTouchPad]
-"CursorDelayMoveThreshold"=dword:00000000
-"CursorUpdateInterval"=dword:00000001
