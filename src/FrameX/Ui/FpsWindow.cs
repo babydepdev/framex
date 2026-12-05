@@ -25,7 +25,7 @@ namespace FrameX.Ui
             var close = new Button { Content = "ปิด", HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
             close.Click += (s, e) => Close();
             DockPanel.SetDock(close, Dock.Bottom); dp.Children.Add(close);
-            var head = Dlg.Header("ประวัติ FPS จากการเล่นจริง", "Auto mode วัด FPS ทุกครั้งที่เล่นเกิน 3 นาที (PresentMon) — เทียบแยกเซิร์ฟ, ก่อน/หลังเปลี่ยน driver การ์ดจอ, ก่อน/หลังเปลี่ยนชุด tweak และหาว่าอะไรทำให้กระตุก");
+            var head = Dlg.Header("ประวัติ FPS จากการเล่นจริง", "Auto mode วัด FPS ทุกครั้งที่เล่นเกิน 3 นาที (PresentMon) — เทียบแยกเซิร์ฟเวอร์, ก่อน/หลังเปลี่ยน driver การ์ดจอ, ก่อน/หลังเปลี่ยนชุด tweak และหาว่าอะไรทำให้กระตุก");
             DockPanel.SetDock(head, Dock.Top); dp.Children.Add(head);
 
             var body = new StackPanel();
@@ -75,12 +75,12 @@ namespace FrameX.Ui
                 Grid.SetRow(t, row); Grid.SetColumn(t, col); g.Children.Add(t);
             }
             g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            Cell("เมื่อ", 0, true); Cell("เซิร์ฟ", 1, true); Cell("FPS เฉลี่ย", 2, true, null, TextAlignment.Right); Cell("1% low", 3, true, null, TextAlignment.Right); Cell("นาที", 4, true, null, TextAlignment.Right); Cell("กระตุก/นาที", 5, true, null, TextAlignment.Right);
+            Cell("เมื่อ", 0, true); Cell("เซิร์ฟเวอร์", 1, true); Cell("FPS เฉลี่ย", 2, true, null, TextAlignment.Right); Cell("1% low", 3, true, null, TextAlignment.Right); Cell("นาที", 4, true, null, TextAlignment.Right); Cell("กระตุก/นาที", 5, true, null, TextAlignment.Right);
             foreach (var p in pts.Skip(Math.Max(0, pts.Count - 10)).Reverse())
             {
                 row++; g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 Cell(p.Time.ToString("d MMM HH:mm", CultureInfo.CurrentCulture), 0, false, Theme.Muted);
-                Cell(string.IsNullOrEmpty(p.Label) ? "ไม่ทราบเซิร์ฟ" : p.Label, 1, false);
+                Cell(string.IsNullOrEmpty(p.Label) ? "ไม่ทราบเซิร์ฟเวอร์" : p.Label, 1, false);
                 Cell(p.Avg.ToString("0", CultureInfo.InvariantCulture), 2, false, Theme.Info, TextAlignment.Right);
                 Cell(p.Low1.ToString("0", CultureInfo.InvariantCulture), 3, false, Theme.Medium, TextAlignment.Right);
                 Cell(p.Minutes.ToString("0", CultureInfo.InvariantCulture), 4, false, null, TextAlignment.Right);
@@ -129,7 +129,7 @@ namespace FrameX.Ui
                 for (int i = 0; i < _pts.Count; i++)
                 {
                     var p = _pts[i];
-                    var dot = new Ellipse { Width = 10, Height = 10, Fill = b, Stroke = new SolidColorBrush(Color.FromArgb(0x90, 0, 0, 0)), StrokeThickness = 1, ToolTip = $"{p.Time:d MMM HH:mm} · {(string.IsNullOrEmpty(p.Label) ? "ไม่ทราบเซิร์ฟ" : p.Label)}\nFPS เฉลี่ย {p.Avg:0} · 1% low {p.Low1:0} · {p.Minutes:0} นาที" + (p.HitchPerMin >= 0 ? $"\nกระตุก {p.HitchPerMin:0.0} ครั้ง/นาที" : "") };
+                    var dot = new Ellipse { Width = 10, Height = 10, Fill = b, Stroke = new SolidColorBrush(Color.FromArgb(0x90, 0, 0, 0)), StrokeThickness = 1, ToolTip = $"{p.Time:d MMM HH:mm} · {(string.IsNullOrEmpty(p.Label) ? "ไม่ทราบเซิร์ฟเวอร์" : p.Label)}\nFPS เฉลี่ย {p.Avg:0} · 1% low {p.Low1:0} · {p.Minutes:0} นาที" + (p.HitchPerMin >= 0 ? $"\nกระตุก {p.HitchPerMin:0.0} ครั้ง/นาที" : "") };
                     Canvas.SetLeft(dot, X(i) - 5); Canvas.SetTop(dot, Y(f(p)) - 5); ToolTipService.SetInitialShowDelay(dot, 100);
                     _chart.Children.Add(dot);
                 }

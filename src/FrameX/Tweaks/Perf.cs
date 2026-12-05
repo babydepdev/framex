@@ -198,7 +198,7 @@ namespace FrameX.Tweaks
         private static (string pname, int pid) Game()
         {
             var game = FiveM.GameProcesses();
-            if (game.Count == 0) throw new FmoException("FiveM ยังไม่ได้เปิด — เข้าเซิร์ฟ ยืนจุดเดิม แล้วกดวัด");
+            if (game.Count == 0) throw new FmoException("FiveM ยังไม่ได้เปิด — เข้าเซิร์ฟเวอร์ ยืนจุดเดิม แล้วกดวัด");
             var r = (game[0].ProcessName + ".exe", game[0].Id);
             foreach (var g in game) g.Dispose();
             return r;
@@ -314,7 +314,7 @@ namespace FrameX.Tweaks
             f.Add(new Finding("OK", "FPS", $"[{s.Label}] เฉลี่ย {s.Mean}{ci} FPS ({s.Runs.Count} รอบ) | 1% low {Math.Round(s.Runs.Average(r => r.Low1Fps), 1)} | 0.1% low {Math.Round(s.Runs.Average(r => r.Low01Fps), 1)} | frame time {Math.Round(s.Runs.Average(r => r.AvgMs), 2)} ms (สูงสุด {s.Runs.Max(r => r.MaxMs)} ms)",
                 s.ChunkSamples ? "วัดรอบเดียว: ช่วงความคลาดเคลื่อนคิดจาก FPS ราย 10 วินาที — วัด 3 รอบขึ้นไปจะแม่นกว่า" : ""));
             if (s.Runs.Count >= 2 && s.Mean > 0 && s.Ci / s.Mean > 0.05)
-                f.Add(new Finding("WARN", "FPS", $"ผลแต่ละรอบต่างกันมาก (±{(s.Ci / s.Mean * 100).ToString("0", Fmo.IC)}%)", "ยืน/ขับเส้นทางเดิมทุกรอบ ปิดโปรแกรมอื่น และอย่าวัดตอนเพิ่งเข้าเซิร์ฟ (texture ยังโหลดไม่เสร็จ)"));
+                f.Add(new Finding("WARN", "FPS", $"ผลแต่ละรอบต่างกันมาก (±{(s.Ci / s.Mean * 100).ToString("0", Fmo.IC)}%)", "ยืน/ขับเส้นทางเดิมทุกรอบ ปิดโปรแกรมอื่น และอย่าวัดตอนเพิ่งเข้าเซิร์ฟเวอร์ (texture ยังโหลดไม่เสร็จ)"));
 
             if (s.VsPrev != null)
             {

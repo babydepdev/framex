@@ -209,9 +209,9 @@ namespace FrameX.Ui
 
             var nav = new StackPanel();
             nav.Children.Add(T("ภาพรวม", 12, Theme.Muted, FontWeights.SemiBold, new Thickness(22, 0, 0, 6)));
-            nav.Children.Add(PageSideItem("PC", "", "ข้อมูลเครื่อง", "สเปกและสถานะของเครื่อง (ดูอย่างเดียว)"));
+            nav.Children.Add(PageSideItem("PC", "", "ข้อมูลเครื่อง", "สเป็กและสถานะของเครื่อง (ดูอย่างเดียว)"));
             nav.Children.Add(_navTools = PageSideItem("Tools", "", "เครื่องมือ", "ตรวจ วัดผล ล้างไฟล์ จัดการ FiveM และ backup (Ctrl+F ค้นหา)"));
-            nav.Children.Add(WindowSideItem("", "ประวัติ FPS", "FPS จากการเล่นจริง แยกเซิร์ฟ / ก่อน-หลังเปลี่ยน driver หรือ tweak", ShowFpsHistory, null));
+            nav.Children.Add(WindowSideItem("", "ประวัติ FPS", "FPS จากการเล่นจริง แยกเซิร์ฟเวอร์ / ก่อน-หลังเปลี่ยน driver หรือ tweak", ShowFpsHistory, null));
             nav.Children.Add(PowerSideItem());
             nav.Children.Add(T("หมวด", 12, Theme.Muted, FontWeights.SemiBold, new Thickness(22, 14, 0, 6)));
             nav.Children.Add(_navAll = SideItem("All", "ทั้งหมด"));
@@ -1320,7 +1320,7 @@ namespace FrameX.Ui
         private void RunOnce(Row r)
         {
             bool dry = _dry.IsChecked == true;
-            if (!dry && r.T.Id == "fivem.cache" && !Confirm("ล้าง Cache FiveM?\n\nต้องปิดเกมก่อน — เข้าเซิร์ฟครั้งถัดไปจะโหลดนานขึ้น", "ล้าง cache")) return;
+            if (!dry && r.T.Id == "fivem.cache" && !Confirm("ล้าง Cache FiveM?\n\nต้องปิดเกมก่อน — เข้าเซิร์ฟเวอร์ครั้งถัดไปจะโหลดนานขึ้น", "ล้าง cache")) return;
             if (!dry && r.T.Id == "sys.temp" && !Confirm("ล้างไฟล์ชั่วคราว (Temp)?\n\nลบถาวร — ไฟล์ที่โปรแกรมอื่นใช้อยู่จะถูกข้ามเอง", "ล้าง Temp")) return;
             RunRow(r, true, dry, showLog: dry);
         }
@@ -1495,38 +1495,38 @@ namespace FrameX.Ui
             string needWatch = watchOn ? null : "ต้องเปิด Auto mode";
 
             groups.Add(new ToolsPage.Group("FPS และการกระตุก", "จากการเล่นจริง — Auto mode (รายการ auto.watch) เก็บให้ทุกครั้งที่เล่นเกิน 3 นาที" + (FrameMeter.Available ? "" : " · ตัวเลข FPS ต้องมี PresentMon (ดูกลุ่ม ระหว่างเล่น)"))
-                .Add(Tool("", "ประวัติ FPS", "กราฟ FPS ทุกครั้งที่เล่น แยกเซิร์ฟ · ก่อน/หลังอัปเดต driver หรือเปลี่ยน tweak", G(ShowFpsHistory), "fps history กราฟ", true, needWatch))
+                .Add(Tool("", "ประวัติ FPS", "กราฟ FPS ทุกครั้งที่เล่น แยกเซิร์ฟเวอร์ · ก่อน/หลังอัปเดต driver หรือเปลี่ยน tweak", G(ShowFpsHistory), "fps history กราฟ", true, needWatch))
                 .Add(Tool("", "ทำไมเกมสะดุด", "โปรแกรม / driver / VRAM / ความร้อนที่เกิดพร้อมกับเฟรมกระตุก", G(ShowStutter), "stutter กระตุก lag", false, needWatch))
-                .Add(Tool("", "สคริปต์ไหนของเซิร์ฟกิน FPS", "อ่านผล FiveM profiler (F8) แล้วสรุปให้ คัดลอกส่งแอดมินได้", G(ProfilerTool), "profiler script resource แอดมิน"))
+                .Add(Tool("", "สคริปต์ไหนของเซิร์ฟเวอร์กิน FPS", "อ่านผล FiveM profiler (F8) แล้วสรุปให้ คัดลอกส่งแอดมินได้", G(ProfilerTool), "profiler script resource แอดมิน"))
                 .Add(Tool("", "จำกัด FPS ให้นิ่ง", "แนะนำค่าตามจอและ FPS ที่เครื่องทำได้จริง (ตั้งให้อัตโนมัติบนการ์ด NVIDIA)", G(FpsCapTool), "fps cap limit max frame rate nvidia"))
                 .Add(Tool("", "สรุปการเล่นจริง", "ปัญหาที่เกิดซ้ำ: FPS / VRAM / ความร้อน / NUI / DPC", G(() => { List<Finding> f = null; RunBusy("กำลังอ่านสรุปการเล่น...", () => f = PlayStats.Recurring(), () => ShowFindings("สรุปการเล่นจริง", f, "Auto mode เก็บ FPS / VRAM / ความร้อน / NUI / DPC ทุกครั้งที่เล่นเกิน 3 นาที แล้วหาปัญหาที่เกิดซ้ำ"), showLog: false); }), "play stats vram", false, needWatch))
                 .Add(Tool("", "Live monitor", "GPU / VRAM / CPU / ความร้อนแบบสด เปิดค้างไว้ระหว่างเล่นได้", G(() => new MonitorWindow(this).Show()), "monitor gpu cpu temp อุณหภูมิ")));
 
             groups.Add(new ToolsPage.Group("ตรวจเครื่อง")
                 .Add(Tool("", "สุขภาพเครื่อง", "สรุปทุกอย่างในหน้าเดียว เรียงตามความด่วน พร้อมปุ่มแก้", G(ShowHealth), "health ตรวจ", true))
-                .Add(Tool("", "ตรวจเครื่อง + แนะนำ tweak", "ดูสเปกแล้วติ๊กชุดที่เหมาะให้ (ยังไม่แก้เครื่อง)", G(ShowDiagnostics), "diagnostics แนะนำ"))
+                .Add(Tool("", "ตรวจเครื่อง + แนะนำ tweak", "ดูสเป็กแล้วติ๊กชุดที่เหมาะให้ (ยังไม่แก้เครื่อง)", G(ShowDiagnostics), "diagnostics แนะนำ"))
                 .Add(Tool("", "Crash ของ FiveM", "30 วันล่าสุด: process ที่ล่ม + module ที่ทำให้ล่ม, TDR / WHEA", G(() => { List<Finding> f = null; RunBusy("กำลังวิเคราะห์ crash...", () => f = Doctor.Crashes(30), () => ShowFindings("Crash ของ FiveM", f, "จาก Windows Event Log (process ที่ล่ม + module ที่ทำให้ล่ม), TDR/WHEA และ log ของ FiveM"), showLog: false); }), "crash ล่ม หลุด"))
                 .Add(Tool("", "ค่าที่ Windows เปลี่ยนกลับ", "tweak ที่ถูกคืนค่าหลัง Windows Update / ลง driver ใหม่", G(() => CheckDrift(quietIfNone: false)), "drift update"))
                 .Add(Tool("", "โปรแกรมที่ชนกับ FiveM", "ตัวที่ทำให้ crash / FPS ตก / Wi-Fi หลุด (ตรวจจากที่เปิดอยู่ตอนนี้)", G(() => { List<Finding> f = null; RunBusy("กำลังตรวจโปรแกรมที่เปิดอยู่...", () => f = Conflicts.Scan(), () => ShowFindings("โปรแกรมที่ชนกับ FiveM", f, "ตรวจจากโปรแกรมที่เปิดอยู่ตอนนี้ — เปิดโปรแกรมที่ใช้ตอนเล่นตามปกติก่อนตรวจ"), showLog: false); }), "conflict overlay antivirus"))
                 .Add(Tool("", "โปรแกรมเปิดพร้อม Windows", "เลือกเปิด/ปิดทีละตัว (Startup apps)", G(() => new StartupWindow(this).ShowDialog()), "startup boot"))
                 .Add(Tool("", "ความเข้ากันได้ของเครื่องนี้", "จำลองทุก tweak (ไม่แก้เครื่อง) — ส่งผลให้ผู้พัฒนาถ้ามีรายการผิดพลาด", G(CompatCheck), "compat ทดสอบ")));
 
-            groups.Add(new ToolsPage.Group("วัดผล", "เปิด FiveM เข้าเซิร์ฟ แล้วยืนจุดเดิม/ขับเส้นทางเดิมทุกรอบ — กด หยุด ระหว่างวัดได้")
+            groups.Add(new ToolsPage.Group("วัดผล", "เปิด FiveM เข้าเซิร์ฟเวอร์ แล้วยืนจุดเดิม/ขับเส้นทางเดิมทุกรอบ — กด หยุด ระหว่างวัดได้")
                 .Add(Choice("", "วัด FPS (3 รอบ × 40 วินาที)", "เทียบก่อน/หลังปรับ พร้อม GPU / VRAM / ความร้อน / DPC",
                     ("ก่อนปรับ", () => Bench("before", 3, 40)), ("หลังปรับ", () => Bench("after", 3, 40)),
                     ("ตั้งชื่อเอง…", () => { string l = InputWindow.Ask(this, "วัด FPS", "ชื่อการวัด (เช่น hags-on, 1440p, server-x) — จะเทียบกับการวัดครั้งก่อนให้อัตโนมัติ", "test", s => s == "" ? "ใส่ชื่อการวัด" : null, "เริ่มวัด"); if (l != null) Bench(l, 3, 40); })))
                 .Add(Tool("", "A/B test ทีละ tweak", "สลับเปิด/ปิดระหว่างเล่น แล้วบอกว่าช่วยจริงไหม", G(AbTest), "ab test เทียบ"))
-                .Add(Tool("", "ทดสอบ ping ไปเซิร์ฟ", "ping / jitter / packet loss ไปยัง IP หรือ cfx.re/join", G(NetTest), "ping network เน็ต"))
-                .Add(Tool("", "ความเร็ว DNS", "วัด DNS แต่ละเจ้า แล้วเลือกตัวที่เร็วที่สุดให้", G(DnsTest), "dns เน็ต"))
+                .Add(Tool("", "ทดสอบ ping ไปเซิร์ฟเวอร์", "ping / jitter / packet loss ไปยัง IP หรือ cfx.re/join", G(NetTest), "ping network อินเทอร์เน็ต"))
+                .Add(Tool("", "ความเร็ว DNS", "วัด DNS แต่ละเจ้า แล้วเลือกตัวที่เร็วที่สุดให้", G(DnsTest), "dns อินเทอร์เน็ต"))
                 .Add(Tool("", "รายงาน HTML", "สรุปเครื่อง + ผลวัดทั้งหมดในไฟล์เดียว", G(() => { string f = null; RunBusy("กำลังสร้างรายงาน...", () => f = Tools.Report(), () => { if (f != null) Process.Start(new ProcessStartInfo(f) { UseShellExecute = true }); }); }), "report")));
 
-            var fivem = new ToolsPage.Group("เซิร์ฟ และ FiveM")
-                .Add(Tool("", "เซิร์ฟของฉัน", "บันทึกเซิร์ฟที่เล่นบ่อย ตั้งกราฟิกตามเซิร์ฟแล้วเข้าเลย", G(() => new ServerWindow(this, PlayServer).Show()), "server เซิร์ฟ", true))
+            var fivem = new ToolsPage.Group("เซิร์ฟเวอร์ และ FiveM")
+                .Add(Tool("", "เซิร์ฟเวอร์ของฉัน", "บันทึกเซิร์ฟเวอร์ที่เล่นบ่อย ตั้งกราฟิกตามเซิร์ฟเวอร์แล้วเข้าเลย", G(() => new ServerWindow(this, PlayServer).Show()), "server เซิร์ฟเวอร์", true))
                 .Add(Tool("", "แนะนำกราฟิกในเกม", "ทีละรายการตามเครื่องนี้ (gta5_settings.xml) — ชื่อตรงกับเมนูในเกม", G(ShowGfxAdvice), "graphics กราฟิก settings", true))
                 .Add(Choice("", "กราฟิกสำเร็จรูป", "ตั้ง gta5_settings.xml ทั้งชุด (backup ไฟล์เดิมอัตโนมัติ · ต้องปิดเกม)",
                     new[] { "Auto", "FPS", "Competitive", "Balanced" }.Select(pr => (pr == "Auto" ? "อัตโนมัติ" : pr, (Action)(() => GfxPreset(pr)))).ToArray()))
-                .Add(Tool("", "วิเคราะห์เซิร์ฟ", "กระตุกเพราะเครื่องหรือเซิร์ฟ · เวลาเข้าเซิร์ฟ · SCRIPT ERROR (30 วัน)", G(() => { List<Finding> f = null; RunBusy("กำลังอ่าน log ของ FiveM...", () => f = FiveMInsight.ServerFindings(30), () => ShowFindings("วิเคราะห์เซิร์ฟ (30 วัน)", f, "อ่านจาก log ของ FiveM: เวลาเข้าเซิร์ฟแต่ละขั้น, SCRIPT ERROR แยก resource, เกมค้างเพราะสคริปต์, asset ที่โหลดระหว่างเล่น และไฟล์ที่ดาวน์โหลดจากเซิร์ฟไม่สำเร็จ"), showLog: false); }), "server log loading"))
-                .Add(Tool("", "คัดลอกรายงานส่งแอดมิน", "วางใน Discord ของเซิร์ฟได้เลย (ไม่มี IP / ชื่อบัญชี)", G(CopyAdmin), "admin discord"))
+                .Add(Tool("", "วิเคราะห์เซิร์ฟเวอร์", "กระตุกเพราะเครื่องหรือเซิร์ฟเวอร์ · เวลาเข้าเซิร์ฟเวอร์ · SCRIPT ERROR (30 วัน)", G(() => { List<Finding> f = null; RunBusy("กำลังอ่าน log ของ FiveM...", () => f = FiveMInsight.ServerFindings(30), () => ShowFindings("วิเคราะห์เซิร์ฟเวอร์ (30 วัน)", f, "อ่านจาก log ของ FiveM: เวลาเข้าเซิร์ฟเวอร์แต่ละขั้น, SCRIPT ERROR แยก resource, เกมค้างเพราะสคริปต์, asset ที่โหลดระหว่างเล่น และไฟล์ที่ดาวน์โหลดจากเซิร์ฟเวอร์ไม่สำเร็จ"), showLog: false); }), "server log loading"))
+                .Add(Tool("", "คัดลอกรายงานส่งแอดมิน", "วางใน Discord ของเซิร์ฟเวอร์ได้เลย (ไม่มี IP / ชื่อบัญชี)", G(CopyAdmin), "admin discord"))
                 .Add(Tool("", "รวมไฟล์ crash เป็น zip", "บน Desktop สำหรับส่งแอดมิน / ทีม FiveM", G(MakeBundle), "crash zip dump"));
             int plugOn = 0, plugOff = 0; try { (plugOn, plugOff) = FiveMInsight.PluginsState(); } catch { }
             if (plugOn > 0 || plugOff > 0)
@@ -1551,9 +1551,9 @@ namespace FrameX.Ui
 
             groups.Add(new ToolsPage.Group("ล้างไฟล์")
                 .Add(Tool("", "ล้างขยะ", "สแกนดูขนาดก่อน แล้วเลือกเองว่าจะลบอะไร", G(() => new JunkWindow(this).ShowDialog()), "junk clean cache temp เคลียร์", true))
-                .Add(Tool("", "ล้าง Cache FiveM", "แก้โหลดค้าง / ภาพเพี้ยน — เข้าเซิร์ฟครั้งถัดไปจะโหลดนานขึ้น", G(() => { if (Confirm("ล้าง Cache FiveM?\n\nต้องปิดเกมก่อน — เข้าเซิร์ฟครั้งถัดไปจะโหลดนานขึ้น", "ล้าง cache")) RunSingleTool("fivem.cache", _rows.First(r => r.T.Id == "fivem.cache").P.Clone(), "กำลังล้าง cache...", "ล้าง Cache FiveM แล้ว"); }), "cache"))
+                .Add(Tool("", "ล้าง Cache FiveM", "แก้โหลดค้าง / ภาพเพี้ยน — เข้าเซิร์ฟเวอร์ครั้งถัดไปจะโหลดนานขึ้น", G(() => { if (Confirm("ล้าง Cache FiveM?\n\nต้องปิดเกมก่อน — เข้าเซิร์ฟเวอร์ครั้งถัดไปจะโหลดนานขึ้น", "ล้าง cache")) RunSingleTool("fivem.cache", _rows.First(r => r.T.Id == "fivem.cache").P.Clone(), "กำลังล้าง cache...", "ล้าง Cache FiveM แล้ว"); }), "cache"))
                 .Add(Tool("", "ล้างไฟล์ build เก่าของ FiveM", "game-storage ของ build ที่ไม่ได้ใช้แล้ว (ไฟล์ที่ใช้อยู่ไม่ถูกลบ)", G(CleanBuilds), "game-storage build"))
-                .Add(Tool("", "ล้าง NUI storage เก่า", "ของเซิร์ฟที่ไม่ได้เข้าเกิน 30 วัน", G(CleanNuiOld), "nui storage")));
+                .Add(Tool("", "ล้าง NUI storage เก่า", "ของเซิร์ฟเวอร์ที่ไม่ได้เข้าเกิน 30 วัน", G(CleanNuiOld), "nui storage")));
 
             var play = new ToolsPage.Group("ระหว่างเล่น", "สวิตช์ในกลุ่มนี้มีผลทันที" + (watchOn ? "" : " · 3 รายการแรกทำงานเมื่อเปิด Auto mode (รายการ auto.watch ในหมวด อัตโนมัติ)"));
             void ApSwitch(string icon, string title, string desc, bool on, Action<AutoPlay.Settings, bool> set) =>
@@ -1658,7 +1658,7 @@ namespace FrameX.Ui
 
         private void Bench(string label, int runs, int seconds)
         {
-            if (!Confirm($"วัด FPS {runs} รอบ × {seconds} วินาที (ชื่อ: {label}) ≈ {runs * (seconds + 3) / 60.0:0.#} นาที\n\nเปิด FiveM เข้าเซิร์ฟ ยืนจุดเดิม/ขับเส้นทางเดิมทุกรอบ แล้วกด เริ่มวัด และสลับไปที่เกมทันที\nระหว่างวัดจะเก็บ GPU / VRAM / ความร้อน / DPC ไปด้วย · หยุดกลางทางได้ที่ปุ่ม หยุด", "เริ่มวัด")) return;
+            if (!Confirm($"วัด FPS {runs} รอบ × {seconds} วินาที (ชื่อ: {label}) ≈ {runs * (seconds + 3) / 60.0:0.#} นาที\n\nเปิด FiveM เข้าเซิร์ฟเวอร์ ยืนจุดเดิม/ขับเส้นทางเดิมทุกรอบ แล้วกด เริ่มวัด และสลับไปที่เกมทันที\nระหว่างวัดจะเก็บ GPU / VRAM / ความร้อน / DPC ไปด้วย · หยุดกลางทางได้ที่ปุ่ม หยุด", "เริ่มวัด")) return;
             Perf.Series s = null;
             RunBusy($"กำลังวัด FPS ({label}) — สลับไปที่เกมได้เลย", () => s = Perf.Benchmark(runs, seconds, label, Confirm, () => _cancel), () =>
             {
@@ -1686,25 +1686,25 @@ namespace FrameX.Ui
             RunBusy("กำลังตรวจ NUI storage...", () => old = FiveMInsight.NuiContexts().Where(x => (DateTime.Now - x.LastUsed).TotalDays > 30).ToList(), () =>
             {
                 if (old == null) return;
-                if (old.Count == 0) { Notify("ไม่มี NUI storage ของเซิร์ฟที่ไม่ได้เข้าเกิน 30 วัน — ไม่มีอะไรต้องล้าง", LogLevel.OK); return; }
+                if (old.Count == 0) { Notify("ไม่มี NUI storage ของเซิร์ฟเวอร์ที่ไม่ได้เข้าเกิน 30 วัน — ไม่มีอะไรต้องล้าง", LogLevel.OK); return; }
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
-                    if (!Confirm($"ลบ NUI storage ของ {old.Count} เซิร์ฟ ({old.Sum(x => x.MB):0} MB)?\n\n" + string.Join("\n", old.Select(x => $"• {x.Name} — {x.MB:0} MB, ใช้ล่าสุด {x.LastUsed:yyyy-MM-dd}")) +
-                                 "\n\nเป็นข้อมูลที่ UI ของเซิร์ฟเก็บในเครื่อง (ตำแหน่ง HUD, ค่าตั้งโทรศัพท์) — ถ้ากลับไปเล่นเซิร์ฟนั้น ค่าเหล่านี้จะเริ่มใหม่ · ลบถาวร", $"ลบ {old.Sum(x => x.MB):0} MB", dangerous: true, icon: MessageBoxImage.Warning)) return;
+                    if (!Confirm($"ลบ NUI storage ของ {old.Count} เซิร์ฟเวอร์ ({old.Sum(x => x.MB):0} MB)?\n\n" + string.Join("\n", old.Select(x => $"• {x.Name} — {x.MB:0} MB, ใช้ล่าสุด {x.LastUsed:yyyy-MM-dd}")) +
+                                 "\n\nเป็นข้อมูลที่ UI ของเซิร์ฟเวอร์เก็บในเครื่อง (ตำแหน่ง HUD, ค่าตั้งโทรศัพท์) — ถ้ากลับไปเล่นเซิร์ฟเวอร์นั้น ค่าเหล่านี้จะเริ่มใหม่ · ลบถาวร", $"ลบ {old.Sum(x => x.MB):0} MB", dangerous: true, icon: MessageBoxImage.Warning)) return;
                     RunBusy("กำลังล้าง NUI storage...", () => FiveMInsight.CleanNui(30, false), () => Notify("ล้าง NUI storage เก่าแล้ว", LogLevel.OK, log: false));
                 }), DispatcherPriority.Background);
             }, showLog: false);
         }
 
-        /// <summary>คัดลอกรายงานสำหรับแอดมินเซิร์ฟลง clipboard</summary>
+        /// <summary>คัดลอกรายงานสำหรับแอดมินเซิร์ฟเวอร์ลง clipboard</summary>
         private void CopyAdmin()
         {
             string text = null;
             RunBusy("กำลังสร้างรายงานสำหรับแอดมิน...", () => text = FiveMInsight.AdminText(30), () =>
             {
-                if (string.IsNullOrEmpty(text)) { Notify("ไม่พบประวัติการเข้าเซิร์ฟใน log 30 วันล่าสุด — เข้าเซิร์ฟก่อนแล้วลองใหม่", LogLevel.WARN); return; }
+                if (string.IsNullOrEmpty(text)) { Notify("ไม่พบประวัติการเข้าเซิร์ฟเวอร์ใน log 30 วันล่าสุด — เข้าเซิร์ฟเวอร์ก่อนแล้วลองใหม่", LogLevel.WARN); return; }
                 try { Clipboard.SetText(text); } catch (Exception e) { Notify("คัดลอกไม่ได้: " + e.Message, LogLevel.ERR); return; }
-                Notify("คัดลอกรายงานแล้ว — วางใน Discord ของเซิร์ฟได้เลย (Ctrl+V)", LogLevel.OK);
+                Notify("คัดลอกรายงานแล้ว — วางใน Discord ของเซิร์ฟเวอร์ได้เลย (Ctrl+V)", LogLevel.OK);
                 var t = text;
                 Dispatcher.BeginInvoke(new Action(() => new FindingsWindow(this, "คัดลอกรายงานแล้ว (Ctrl+V เพื่อวาง)", t.Split('\n').Select(l => new Finding("INFO", "", l.TrimEnd('\r'))), "ข้อความนี้อยู่ใน clipboard แล้ว — ไม่มี IP / ชื่อบัญชี / ชื่อเครื่อง", null, "ปิด", "คัดลอกอีกครั้ง", () => t).Show()), DispatcherPriority.Background);
             }, showLog: false);
@@ -1765,7 +1765,7 @@ namespace FrameX.Ui
                     case "cleanbuilds": CleanBuilds(); break;
                     case "mods-off": ModsOff(); break;
                     case "cleannui": CleanNuiOld(); break;
-                    case "cleancache": if (Confirm("ล้าง Cache FiveM?\n\nต้องปิดเกมก่อน — เข้าเซิร์ฟครั้งถัดไปจะโหลดนานขึ้น", "ล้าง cache")) RunSingleTool("fivem.cache", _rows.First(r => r.T.Id == "fivem.cache").P.Clone(), "กำลังล้าง cache...", "ล้าง Cache FiveM แล้ว"); break;
+                    case "cleancache": if (Confirm("ล้าง Cache FiveM?\n\nต้องปิดเกมก่อน — เข้าเซิร์ฟเวอร์ครั้งถัดไปจะโหลดนานขึ้น", "ล้าง cache")) RunSingleTool("fivem.cache", _rows.First(r => r.T.Id == "fivem.cache").P.Clone(), "กำลังล้าง cache...", "ล้าง Cache FiveM แล้ว"); break;
                     case "admin": CopyAdmin(); break;
                     case "monitor": new MonitorWindow(this).Show(); break;
                     case "crashes": { List<Finding> f = null; RunBusy("กำลังวิเคราะห์ crash...", () => f = Doctor.Crashes(30), () => ShowFindings("Crash ของ FiveM", f), showLog: false); break; }
@@ -1785,7 +1785,7 @@ namespace FrameX.Ui
                 {
                     double gb = rm.Sum(x => x.Bytes) / 1073741824.0;
                     if (!Confirm($"ลบไฟล์เกมของ build/client เก่า {rm.Count} ไฟล์ ({gb:0.0} GB)?\n({why})\n\n" + string.Join("\n", rm.Select(x => $"• {x.Name} — {x.Bytes / 1048576} MB")) +
-                                 "\n\nไฟล์ที่เกมใช้อยู่จะไม่ถูกลบ — ถ้าภายหลังเข้าเซิร์ฟที่ใช้ build อื่น FiveM จะสร้างไฟล์ใหม่เอง (โหลดนานขึ้นครั้งแรก) · ลบถาวร", $"ลบ {gb:0.0} GB", dangerous: true, icon: MessageBoxImage.Warning)) return;
+                                 "\n\nไฟล์ที่เกมใช้อยู่จะไม่ถูกลบ — ถ้าภายหลังเข้าเซิร์ฟเวอร์ที่ใช้ build อื่น FiveM จะสร้างไฟล์ใหม่เอง (โหลดนานขึ้นครั้งแรก) · ลบถาวร", $"ลบ {gb:0.0} GB", dangerous: true, icon: MessageBoxImage.Warning)) return;
                     RunBusy("กำลังลบไฟล์ build เก่า...", () => FiveMInsight.CleanStorage(rm, false), () => Notify($"ลบไฟล์ build เก่าแล้ว (~{gb:0.0} GB)", LogLevel.OK, log: false));
                 }), DispatcherPriority.Background);
             }, showLog: false);
@@ -1794,7 +1794,7 @@ namespace FrameX.Ui
         private void NetTest()
         {
             string last = Doctor.NetHistory().LastOrDefault()?.Str("Target") ?? "";
-            string target = InputWindow.Ask(this, "ทดสอบ ping ไปเซิร์ฟเวอร์", "IP:port ของเซิร์ฟ (เช่น 1.2.3.4:30120) หรือ cfx.re/join/xxxxxx\n(ดู IP ได้จาก F8 console ตอนเข้าเซิร์ฟ)", last,
+            string target = InputWindow.Ask(this, "ทดสอบ ping ไปเซิร์ฟเวอร์", "IP:port ของเซิร์ฟเวอร์ (เช่น 1.2.3.4:30120) หรือ cfx.re/join/xxxxxx\n(ดู IP ได้จาก F8 console ตอนเข้าเซิร์ฟเวอร์)", last,
                 s => s == "" ? "ใส่ IP:port หรือ cfx.re/join/…" : s.Contains(" ") ? "ห้ามมีช่องว่าง" : null, "ถัดไป");
             if (string.IsNullOrWhiteSpace(target)) return;
             string label = InputWindow.Ask(this, "ทดสอบ ping", "ชื่อการวัด (เช่น before / after-net) — ใช้เทียบกับครั้งก่อน · ใช้เวลาประมาณ 1 นาที", "test", s => s == "" ? "ใส่ชื่อการวัด" : null, "เริ่มทดสอบ");
@@ -1803,7 +1803,7 @@ namespace FrameX.Ui
             RunBusy("กำลังทดสอบเครือข่าย (~1 นาที)...", () => f = Doctor.NetTest(target, label, 60, () => _cancel).findings, () => ShowFindings("ทดสอบเครือข่าย", f), cancellable: true);
         }
 
-        // ================================================================ ฟีเจอร์ชุดใหม่: แชร์ / crash zip / DNS / เซิร์ฟ / อัปเดต / compat
+        // ================================================================ ฟีเจอร์ชุดใหม่: แชร์ / crash zip / DNS / เซิร์ฟเวอร์ / อัปเดต / compat
         private void CopyShareCode()
         {
             string code = Share.Encode(CurrentConfig());
@@ -1876,7 +1876,7 @@ namespace FrameX.Ui
         private void ShowGfxAdvice()
         {
             Dictionary<string, GfxAdvisor.Advice> all = null; string goal = null;
-            RunBusy("กำลังดูสเปกเครื่องและค่ากราฟิกปัจจุบัน...", () =>
+            RunBusy("กำลังดูสเป็กเครื่องและค่ากราฟิกปัจจุบัน...", () =>
             {
                 var hw = Diagnostics.Detect();
                 goal = GfxAdvisor.DefaultGoal(hw);
@@ -1898,7 +1898,7 @@ namespace FrameX.Ui
         private void PlayServer(ServerProfile p)
         {
             if (_busy) { Notify("กำลังทำงานอยู่ — รอให้เสร็จก่อน", LogLevel.WARN, log: false); return; }
-            RunBusy("กำลังเข้าเซิร์ฟ " + p.Name + "...", () => ServerProfiles.Play(p), () => Notify("กำลังเปิด FiveM เข้าเซิร์ฟ " + p.Name, LogLevel.OK, log: false));
+            RunBusy("กำลังเข้าเซิร์ฟเวอร์ " + p.Name + "...", () => ServerProfiles.Play(p), () => Notify("กำลังเปิด FiveM เข้าเซิร์ฟเวอร์ " + p.Name, LogLevel.OK, log: false));
         }
 
         private void CheckUpdate(bool quiet)

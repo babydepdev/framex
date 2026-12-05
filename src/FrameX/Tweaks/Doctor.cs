@@ -32,7 +32,7 @@ namespace FrameX.Tweaks
             new Sig(@"ERR_GFX_STATE|DXGI_ERROR_DEVICE_(REMOVED|HUNG|RESET)", "driver การ์ดจอหยุดทำงานระหว่างเล่น (device removed/TDR)", FixDriver),
             new Sig(@"ERR_MEM_(EMBEDDEDALLOC_ALLOC|MULTIALLOC_FREE|VIRTUAL\w*)|out of memory|bad_alloc", "หน่วยความจำไม่พอ (RAM/pagefile)", FixRam),
             new Sig(@"ERR_STR_FAILURE|ERR_FIL_PACK_\d|ERR_FIL_\w+", "ไฟล์เกม/cache เสียหาย", FixFiles),
-            new Sig(@"ERR_SYS_PURE_CALL|ERR_SYS_\w+", "เกมล่มจาก error ระบบภายใน", "อัปเดต FiveM, ล้าง cache, ถ้าเป็นเฉพาะเซิร์ฟเดียวมักเป็น resource ของเซิร์ฟ"),
+            new Sig(@"ERR_SYS_PURE_CALL|ERR_SYS_\w+", "เกมล่มจาก error ระบบภายใน", "อัปเดต FiveM, ล้าง cache, ถ้าเป็นเฉพาะเซิร์ฟเวอร์เดียวมักเป็น resource ของเซิร์ฟเวอร์"),
         };
 
         /// <summary>module ที่ทำให้ process เกมล่ม (Windows Event Log: Application Error 1000)</summary>
@@ -48,7 +48,7 @@ namespace FrameX.Tweaks
             new Sig(@"^nvspcap|^NvCamera", "NVIDIA overlay / ShadowPlay", "NVIDIA App > ปิด In-game overlay"),
             new Sig(@"^(ReShade|dxgi_reshade)", "ReShade", "ลบไฟล์ ReShade ออกจาก FiveM.app\\plugins"),
             new Sig(@"^(graphics-hook|obs-)", "OBS game capture", "ใช้ Display capture แทน Game capture"),
-            new Sig(@"^(citizen-|gta-|rage-|adhesive|CoreRT|conhost-v2|net\.dll|nui-|v8-|scripting-)", "ตัว FiveM เอง (resource/สคริปต์หรือไฟล์ FiveM)", "ล้าง cache, อัปเดต FiveM; ถ้าเกิดเฉพาะเซิร์ฟเดียวแจ้งแอดมินเซิร์ฟ"),
+            new Sig(@"^(citizen-|gta-|rage-|adhesive|CoreRT|conhost-v2|net\.dll|nui-|v8-|scripting-)", "ตัว FiveM เอง (resource/สคริปต์หรือไฟล์ FiveM)", "ล้าง cache, อัปเดต FiveM; ถ้าเกิดเฉพาะเซิร์ฟเวอร์เดียวแจ้งแอดมินเซิร์ฟเวอร์"),
             new Sig(@"^(ntdll|KERNELBASE|ucrtbase|msvcp|vcruntime)", "ไลบรารีระบบ (สาเหตุกว้าง: RAM ไม่เสถียร/overclock/โปรแกรม inject)", FixRam + ", ติดตั้ง Visual C++ Redistributable ล่าสุด"),
         };
 
@@ -142,7 +142,7 @@ namespace FrameX.Tweaks
             if (Directory.Exists(crashDir))
             {
                 int dumps = new DirectoryInfo(crashDir).GetFiles("*.dmp").Count(x => x.LastWriteTime >= since);
-                if (dumps > 0) f.Add(new Finding("INFO", "FiveM", $"crash dump ของ FiveM {dumps} ไฟล์ใน {days} วัน ({FiveMInsight.Redact(crashDir)})", "ส่งไฟล์ .dmp ล่าสุดให้ทีม FiveM/แอดมินเซิร์ฟได้ถ้าต้องการให้ช่วยดู"));
+                if (dumps > 0) f.Add(new Finding("INFO", "FiveM", $"crash dump ของ FiveM {dumps} ไฟล์ใน {days} วัน ({FiveMInsight.Redact(crashDir)})", "ส่งไฟล์ .dmp ล่าสุดให้ทีม FiveM/แอดมินเซิร์ฟเวอร์ได้ถ้าต้องการให้ช่วยดู"));
             }
             if (!fm.Exists) f.Add(new Finding("INFO", "FiveM", "ไม่พบโฟลเดอร์ FiveM — ตรวจได้เฉพาะ Windows Event Log", "ตั้งโฟลเดอร์ FiveM ในเมนูเครื่องมือ"));
             else if (logsRead == 0) f.Add(new Finding("INFO", "FiveM log", $"ไม่มี log ของ FiveM ใน {days} วันล่าสุด"));
@@ -190,7 +190,7 @@ namespace FrameX.Tweaks
         public static (string host, int port) Resolve(string target)
         {
             target = (target ?? "").Trim();
-            if (target == "") throw new FmoException("ใส่ IP/โดเมนของเซิร์ฟ (เช่น 1.2.3.4:30120) หรือ cfx.re/join/xxxxxx");
+            if (target == "") throw new FmoException("ใส่ IP/โดเมนของเซิร์ฟเวอร์ (เช่น 1.2.3.4:30120) หรือ cfx.re/join/xxxxxx");
             var cfx = Regex.Match(target, @"(?:cfx\.re/join/)([a-z0-9]{4,10})\b", RegexOptions.IgnoreCase);
             if (cfx.Success)
             {
@@ -200,10 +200,10 @@ namespace FrameX.Tweaks
                     h.DefaultRequestHeaders.UserAgent.ParseAdd("FrameX/2.0");
                     string json;
                     try { json = h.GetStringAsync("https://servers-frontend.fivem.net/api/servers/single/" + cfx.Groups[1].Value).GetAwaiter().GetResult(); }
-                    catch (Exception e) { throw new FmoException("หา IP จาก cfx.re ไม่ได้ (" + Engine.Unwrap(e).Message + ") — ใส่ IP:port ของเซิร์ฟแทน (ดูได้จาก F8 > console ตอนเข้าเซิร์ฟ)"); }
+                    catch (Exception e) { throw new FmoException("หา IP จาก cfx.re ไม่ได้ (" + Engine.Unwrap(e).Message + ") — ใส่ IP:port ของเซิร์ฟเวอร์แทน (ดูได้จาก F8 > console ตอนเข้าเซิร์ฟเวอร์)"); }
                     var ep = ((Json.Parse(json) as JObj)?.Obj("Data")?["connectEndPoints"] as List<object>)?.OfType<string>().FirstOrDefault();
                     if (string.IsNullOrEmpty(ep) || ep.StartsWith("http", StringComparison.OrdinalIgnoreCase))
-                        throw new FmoException("เซิร์ฟนี้ซ่อน IP จริง (ใช้ proxy ของ cfx.re) — ทดสอบได้เฉพาะเมื่อรู้ IP:port");
+                        throw new FmoException("เซิร์ฟเวอร์นี้ซ่อน IP จริง (ใช้ proxy ของ cfx.re) — ทดสอบได้เฉพาะเมื่อรู้ IP:port");
                     target = ep;
                 }
             }
@@ -230,7 +230,7 @@ namespace FrameX.Tweaks
             }
             if (rtt.Count == 0 && allowTcp && port > 0)
             {
-                // ICMP ถูกบล็อก -> จับเวลา TCP connect ไปที่พอร์ตของเซิร์ฟ (FiveM เปิด TCP+UDP พอร์ตเดียวกัน)
+                // ICMP ถูกบล็อก -> จับเวลา TCP connect ไปที่พอร์ตของเซิร์ฟเวอร์ (FiveM เปิด TCP+UDP พอร์ตเดียวกัน)
                 r = new NetResult { Host = host, Port = port, Method = "TCP" };
                 for (int i = 0; i < Math.Min(count, 30); i++)
                 {
@@ -282,20 +282,20 @@ namespace FrameX.Tweaks
             if (gw != null) r.Gateway = Measure(gw, 0, 30, cancel, allowTcp: false);
 
             var f = new List<Finding>();
-            if (r.Avg < 0) f.Add(new Finding("BAD", "เครือข่าย", $"ติดต่อ {host}:{port} ไม่ได้เลย (ทั้ง ping และ TCP)", "ตรวจ IP/port ของเซิร์ฟ, firewall, หรือเซิร์ฟอาจปิดอยู่"));
+            if (r.Avg < 0) f.Add(new Finding("BAD", "เครือข่าย", $"ติดต่อ {host}:{port} ไม่ได้เลย (ทั้ง ping และ TCP)", "ตรวจ IP/port ของเซิร์ฟเวอร์, firewall, หรือเซิร์ฟเวอร์อาจปิดอยู่"));
             else
             {
                 string lvl = r.LossPct >= 2 || r.Jitter >= 15 || r.Avg >= 150 ? "BAD" : r.LossPct > 0 || r.Jitter >= 6 || r.Avg >= 80 ? "WARN" : "OK";
-                f.Add(new Finding(lvl, "เซิร์ฟ", $"{host}:{port} ({r.Method}) ping เฉลี่ย {r.Avg} ms (ต่ำสุด {r.Min} / สูงสุด {r.Max}) | jitter {r.Jitter} ms | loss {r.LossPct}%",
-                    r.Method == "TCP" ? "เซิร์ฟบล็อก ping — วัดจากเวลาเชื่อมต่อ TCP แทน (สูงกว่า ping จริงเล็กน้อย)" : ""));
-                if (r.LossPct > 0) f.Add(new Finding("WARN", "เซิร์ฟ", $"packet loss {r.LossPct}% — จะเห็นรถ/คนวาร์ป, ยิงไม่เข้า", "ถ้า gateway ไม่มี loss = ปัญหาอยู่ที่ ISP/เส้นทางไปเซิร์ฟ (ลองเปลี่ยน DNS ไม่ช่วยเรื่องนี้)"));
+                f.Add(new Finding(lvl, "เซิร์ฟเวอร์", $"{host}:{port} ({r.Method}) ping เฉลี่ย {r.Avg} ms (ต่ำสุด {r.Min} / สูงสุด {r.Max}) | jitter {r.Jitter} ms | loss {r.LossPct}%",
+                    r.Method == "TCP" ? "เซิร์ฟเวอร์บล็อก ping — วัดจากเวลาเชื่อมต่อ TCP แทน (สูงกว่า ping จริงเล็กน้อย)" : ""));
+                if (r.LossPct > 0) f.Add(new Finding("WARN", "เซิร์ฟเวอร์", $"packet loss {r.LossPct}% — จะเห็นรถ/คนวาร์ป, ยิงไม่เข้า", "ถ้า gateway ไม่มี loss = ปัญหาอยู่ที่ ISP/เส้นทางไปเซิร์ฟเวอร์ (ลองเปลี่ยน DNS ไม่ช่วยเรื่องนี้)"));
             }
             if (r.Gateway != null && r.Gateway.Avg >= 0)
             {
                 var g = r.Gateway;
                 bool localBad = g.LossPct > 0 || g.Jitter >= 5 || g.Avg >= 10;
                 f.Add(new Finding(localBad ? "WARN" : "OK", "เราเตอร์", $"ping ไปเราเตอร์ ({gw}) {g.Avg} ms | jitter {g.Jitter} ms | loss {g.LossPct}%",
-                    localBad ? "ปัญหาอยู่ในบ้าน (Wi-Fi/เราเตอร์/สาย) — ใช้สาย LAN, รีสตาร์ตเราเตอร์, ปิดการดาวน์โหลดในเครื่องอื่น" : "เครือข่ายในบ้านปกติ — ถ้า ping ไปเซิร์ฟสูง เป็นที่ระยะทาง/ISP"));
+                    localBad ? "ปัญหาอยู่ในบ้าน (Wi-Fi/เราเตอร์/สาย) — ใช้สาย LAN, รีสตาร์ตเราเตอร์, ปิดการดาวน์โหลดในเครื่องอื่น" : "เครือข่ายในบ้านปกติ — ถ้า ping ไปเซิร์ฟเวอร์สูง เป็นที่ระยะทาง/ISP"));
             }
             if (wifi) f.Add(new Finding("WARN", "เครือข่าย", $"เชื่อมต่อผ่าน Wi-Fi ({adapter})", "Wi-Fi มี jitter และ loss สูงกว่าสาย LAN — ใช้สาย LAN ถ้าทำได้"));
 

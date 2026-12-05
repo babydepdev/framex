@@ -15,7 +15,7 @@
 - หน้าจอสีน้ำเงิน **"Windows protected your PC" / "Windows ปกป้องพีซีของคุณ"** (มีแค่ปุ่ม ไม่ต้องเรียกใช้) → กดตัวหนังสือ **More info / ข้อมูลเพิ่มเติม** ใต้ข้อความ → จะมีปุ่ม **Run anyway / เรียกใช้ต่อไป** โผล่ขึ้นมา → กดปุ่มนั้น
 - **"Smart App Control blocked…"** (Windows 11) → Windows Security → App & browser control → Smart App Control → ปิด (ปิดแล้วเปิดคืนไม่ได้ถ้าไม่ลง Windows ใหม่)
 - ไฟล์หายเอง / แจ้งว่าเจอไวรัส → Windows Security → Virus & threat protection → Protection history → เลือกรายการ FrameX → **Allow / Restore**
-- ติดตั้งลง Program Files ต้องใช้บัญชี admin (เครื่องร้านเน็ตมักติดตั้งไม่ได้)
+- ติดตั้งลง Program Files ต้องใช้บัญชี admin (เครื่องร้านอินเทอร์เน็ตมักติดตั้งไม่ได้)
 
 ในหน้า Release โหลดแค่ `FrameX-Setup.exe` — `FRAME-X-Setup.exe` คือไฟล์เดียวกัน (ไว้ให้ตัวอัปเดตของ 2.0.0), `.sha256` = ค่าตรวจไฟล์
 
@@ -87,9 +87,9 @@ src/FrameX/
   Tweaks/Drift.cs         จำ tweak ที่ apply (config\applied.json) + ตรวจ/แจ้งเตือนเมื่อ Windows Update เปลี่ยนกลับ
   Tweaks/FiveMInsight.cs  อ่าน log FiveM แยกราย server (เวลาเข้า, SCRIPT ERROR, ค้าง, asset ระหว่างเล่น, ดาวน์โหลดล้มเหลว), ล้าง game-storage ของ build เก่า, NUI storage, plugins, update channel
   Tweaks/Doctor.cs        วิเคราะห์ crash (Event Log + log FiveM), ทดสอบ ping/jitter/loss, โปรแกรมที่ชนกับ FiveM
-  Tweaks/FpsInsight.cs    ประวัติ FPS จากการเล่นจริง (แยกเซิร์ฟ / ก่อน-หลังเปลี่ยน driver / tweak), หาสาเหตุกระตุก (จับคู่เฟรมกระตุกกับโปรแกรมที่แย่ง CPU/GPU/ดิสก์), แนะนำค่าจำกัด FPS
-  Tweaks/AutoTune.cs      FPS เป้าหมาย: ลดกราฟิกของเซิร์ฟที่บันทึกไว้ทีละขั้นหลังเล่นจริง (Auto mode) แล้ววัดผลรอบถัดไป — ไม่ดีขึ้นคืนค่าเดิม
-  Tweaks/ScriptProfiler.cs อ่านไฟล์จาก 'profiler saveJSON' (F8 ใน FiveM) จัดอันดับ resource ของเซิร์ฟตาม ms ต่อเฟรม + ข้อความส่งแอดมิน
+  Tweaks/FpsInsight.cs    ประวัติ FPS จากการเล่นจริง (แยกเซิร์ฟเวอร์ / ก่อน-หลังเปลี่ยน driver / tweak), หาสาเหตุกระตุก (จับคู่เฟรมกระตุกกับโปรแกรมที่แย่ง CPU/GPU/ดิสก์), แนะนำค่าจำกัด FPS
+  Tweaks/AutoTune.cs      FPS เป้าหมาย: ลดกราฟิกของเซิร์ฟเวอร์ที่บันทึกไว้ทีละขั้นหลังเล่นจริง (Auto mode) แล้ววัดผลรอบถัดไป — ไม่ดีขึ้นคืนค่าเดิม
+  Tweaks/ScriptProfiler.cs อ่านไฟล์จาก 'profiler saveJSON' (F8 ใน FiveM) จัดอันดับ resource ของเซิร์ฟเวอร์ตาม ms ต่อเฟรม + ข้อความส่งแอดมิน
   Ui/                     WPF: MainWindow, SetupWindow, Dialogs, ToolWindows (ผลลัพธ์ / A/B / Live monitor), Theme
 config/presets/*.json     safe / balanced / extreme (ฝังใน exe)
 build.ps1                 build + copy ไป dist

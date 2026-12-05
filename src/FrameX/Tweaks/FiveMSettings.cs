@@ -23,7 +23,7 @@ namespace FrameX.Tweaks
             var fm = FiveM.Paths();
             return new List<(string, string, string)>
             {
-                ("CitizenFX/fivem.cfg", CitizenCfg, "ปุ่มลัดที่ตั้งเอง (keybind ของเซิร์ฟ) + ค่า convar ของ FiveM"),
+                ("CitizenFX/fivem.cfg", CitizenCfg, "ปุ่มลัดที่ตั้งเอง (keybind ของเซิร์ฟเวอร์) + ค่า convar ของ FiveM"),
                 ("CitizenFX/gta5_settings.xml", fm.Settings[0], "กราฟิก/เสียง/การแสดงผลในเกม"),
                 ("FiveM.app/CitizenFX.ini", Path.Combine(fm.App, "CitizenFX.ini"), "ค่า client ของ FiveM (update channel ฯลฯ)"),
                 ("GTA V/settings.xml", fm.Settings[1], "ค่า GTA V (ถ้ามี)"),
@@ -57,7 +57,7 @@ namespace FrameX.Tweaks
                     catch (Exception ex) { Fmo.Log($"  ข้าม {entry}: {ex.Message}", LogLevel.WARN); }
                 }
             }
-            if (n == 0) { File.Delete(tmp); throw new FmoException("ไม่พบไฟล์ค่าของ FiveM ในเครื่อง — เปิด FiveM เข้าเซิร์ฟ 1 ครั้งก่อน"); }
+            if (n == 0) { File.Delete(tmp); throw new FmoException("ไม่พบไฟล์ค่าของ FiveM ในเครื่อง — เปิด FiveM เข้าเซิร์ฟเวอร์ 1 ครั้งก่อน"); }
             if (File.Exists(zipPath)) File.Delete(zipPath);
             File.Move(tmp, zipPath);
             Fmo.Log($"สำรองค่า FiveM {n} ไฟล์ -> {zipPath}", LogLevel.OK);

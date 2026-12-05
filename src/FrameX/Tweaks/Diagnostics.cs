@@ -267,7 +267,7 @@ namespace FrameX.Tweaks
             if (hw.RamGB > 0)
             {
                 string lvl = hw.RamGB < 12 ? "BAD" : hw.RamGB < 16 ? "WARN" : "OK";
-                f.Add(new Finding(lvl, "RAM", $"{hw.RamGB} GB {hw.RamType} @ {hw.RamSpeed} MT/s, {hw.RamModules} แถว", lvl != "OK" ? "FiveM + เซิร์ฟที่มี MLO เยอะควรมี 16GB ขึ้นไป (แนะนำ 32GB)" : ""));
+                f.Add(new Finding(lvl, "RAM", $"{hw.RamGB} GB {hw.RamType} @ {hw.RamSpeed} MT/s, {hw.RamModules} แถว", lvl != "OK" ? "FiveM + เซิร์ฟเวอร์ที่มี MLO เยอะควรมี 16GB ขึ้นไป (แนะนำ 32GB)" : ""));
                 if (hw.RamModules == 1 && !hw.IsLaptop) f.Add(new Finding("BAD", "RAM", "ใส่ RAM แถวเดียว = Single channel (bandwidth ครึ่งเดียว FPS หายได้มากในเกม CPU-bound)", "ใส่ RAM 2 แถวในช่องตามคู่มือเมนบอร์ด (ปกติช่อง A2/B2)"));
                 else if (hw.RamModules == 1) f.Add(new Finding("INFO", "RAM", "RAM แถวเดียว (โน้ตบุ๊กบางรุ่นมี RAM บนบอร์ดอีกชุด — ตรวจใน Task Manager > Memory)"));
                 bool slow = (hw.RamType == "DDR4" && hw.RamSpeed > 0 && hw.RamSpeed <= 2666) || (hw.RamType == "DDR5" && hw.RamSpeed > 0 && hw.RamSpeed <= 4800);
@@ -343,7 +343,7 @@ namespace FrameX.Tweaks
             if (hw.VramMB > 0)
             {
                 string lvl = hw.VramMB < 3500 ? "WARN" : "OK";
-                f.Add(new Finding(lvl, "VRAM", $"การ์ดจอแยกมี VRAM {hw.VramMB / 1024:0.#} GB", lvl == "WARN" ? "VRAM น้อยสำหรับเซิร์ฟที่มี MLO/รถ addon — ใช้กราฟิก 'Auto (ตาม VRAM)' และ TextureQuality Normal" : "ดูการใช้ VRAM จริงระหว่างเล่นด้วย 'วัด FPS' หรือ 'Live monitor'"));
+                f.Add(new Finding(lvl, "VRAM", $"การ์ดจอแยกมี VRAM {hw.VramMB / 1024:0.#} GB", lvl == "WARN" ? "VRAM น้อยสำหรับเซิร์ฟเวอร์ที่มี MLO/รถ addon — ใช้กราฟิก 'Auto (ตาม VRAM)' และ TextureQuality Normal" : "ดูการใช้ VRAM จริงระหว่างเล่นด้วย 'วัด FPS' หรือ 'Live monitor'"));
             }
             if (hw.DisplayOnIgpu) f.Add(new Finding("BAD", "จอ", "จอต่อกับการ์ดจอออนบอร์ด (ช่องเมนบอร์ด) ไม่ใช่การ์ดจอแยก", "ย้ายสาย HDMI/DisplayPort ไปเสียบที่การ์ดจอแยก (ช่องแนวนอนด้านล่างของเคส) — FPS ต่างกันหลายเท่า"));
             if (hw.GtaPath != "")
@@ -396,7 +396,7 @@ namespace FrameX.Tweaks
         {
             var cfg = Engine.LoadPreset("balanced");
             cfg["name"] = "Recommended";
-            cfg["description"] = "ปรับจาก Balanced ตามสเปกเครื่องนี้";
+            cfg["description"] = "ปรับจาก Balanced ตามสเป็กเครื่องนี้";
             var tw = cfg.Obj("tweaks");
             var notes = new List<string>();
             void T(string id, bool on, string why)
@@ -420,7 +420,7 @@ namespace FrameX.Tweaks
             {
                 Pm("power.plan", "ApplyOnBattery", false); Pm("power.plan", "DisableIdle", false);
                 T("fivem.gpupref", true, "โน้ตบุ๊ก — บังคับใช้การ์ดจอแยก");
-                notes.Add("  power.plan : โน้ตบุ๊ก ไม่ปรับค่าตอนใช้แบต / power.hibernate ข้ามบนโน้ตบุ๊ก");
+                notes.Add("  power.plan : โน้ตบุ๊ก ไม่ปรับค่าตอนใช้แบตเตอรี่ / power.hibernate ข้ามบนโน้ตบุ๊ก");
             }
             if (hw.IsDualCcdX3D)
             {
@@ -475,7 +475,7 @@ namespace FrameX.Tweaks
             if (!Booster.IsDualCcdX3D("AMD Ryzen 9 7950X3D 16-Core Processor")) fails.Add("X3D 7950X3D");
             if (Booster.IsDualCcdX3D("AMD Ryzen 7 7800X3D 8-Core Processor")) fails.Add("X3D 7800X3D ต้องไม่ใช่ 2 CCD");
 
-            // รหัสเซิร์ฟ
+            // รหัสเซิร์ฟเวอร์
             void Code(string inp, string want) { string g = ServerProfiles.NormalizeCode(inp); if (g != want) fails.Add($"NormalizeCode('{inp}') = {g ?? "null"} (ต้องเป็น {want ?? "null"})"); }
             Code("cfx.re/join/abc123", "cfx.re/join/abc123");
             Code("https://cfx.re/join/AbC123/", "cfx.re/join/abc123");

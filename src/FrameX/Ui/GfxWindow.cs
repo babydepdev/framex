@@ -66,7 +66,7 @@ namespace FrameX.Ui
             _sub.Text = _a.Summary + (_a.Differs > 0 ? $"\nควรปรับ {_a.Differs} รายการ — ชื่อตรงกับเมนู Esc > Settings ในเกม" : "\nตั้งไว้ตรงกับที่แนะนำแล้วทุกรายการ 👍");
             if (_use != null) { _use.Content = _a.Differs > 0 ? $"ใช้ค่าที่แนะนำ ({_a.Differs} รายการ)" : "ใช้ค่าที่แนะนำ"; _use.IsEnabled = _a.Differs > 0; }
             if (_a.Items.All(i => i.Current == null))
-                _sp.Children.Add(Note("ยังไม่พบ gta5_settings.xml — เปิด FiveM เข้าเซิร์ฟ 1 ครั้งแล้วออก ค่าปัจจุบันจะขึ้นที่นี่ (ดูค่าที่แนะนำได้เลย)", Theme.Medium));
+                _sp.Children.Add(Note("ยังไม่พบ gta5_settings.xml — เปิด FiveM เข้าเซิร์ฟเวอร์ 1 ครั้งแล้วออก ค่าปัจจุบันจะขึ้นที่นี่ (ดูค่าที่แนะนำได้เลย)", Theme.Medium));
             foreach (var sec in new[] { ("Graphics", "Graphics — หน้าหลัก"), ("Advanced", "Advanced Graphics — กิน CPU หนัก"), ("Display", "Display / หน้าจอ") })
             {
                 var items = _a.Items.Where(i => i.Section == sec.Item1 && (!_onlyDiff || i.Differs)).ToList();

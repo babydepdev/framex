@@ -176,7 +176,7 @@ namespace FrameX.Core
             {
                 if (o == null) throw new FmoException("ไม่พบ adapter " + guid);
                 o["AllowComputerToTurnOffDevice"] = allow ? 2u : 1u;
-                // เหมือน Set-NetAdapterPowerManagement -NoRestart (cim:OperationOption:NoRestart) — ไม่ตัดเน็ตระหว่าง Apply
+                // เหมือน Set-NetAdapterPowerManagement -NoRestart (cim:OperationOption:NoRestart) — ไม่ตัดอินเทอร์เน็ตระหว่าง Apply
                 var ctx = new ManagementNamedValueCollection { { "NoRestart", true } };
                 o.Put(new PutOptions(ctx, TimeSpan.MaxValue, false, PutType.UpdateOnly));
             }

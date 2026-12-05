@@ -7,9 +7,9 @@ using FrameX.Core;
 namespace FrameX.Tweaks
 {
     /// <summary>
-    /// FPS เป้าหมาย: หลังเล่นเซิร์ฟที่บันทึกไว้ (เซิร์ฟของฉัน) แล้ว FPS เฉลี่ยต่ำกว่าเป้า → ลดกราฟิกของเซิร์ฟนั้นลง 1 ขั้น (Balanced → Competitive → FPS)
-    /// ครั้งถัดไปที่เล่นเซิร์ฟนั้นผ่านปุ่ม "เล่น" ของ FrameX: FPS ดีขึ้น ≥ 5% = เก็บไว้ / ไม่ดีขึ้น = คืนค่าเดิมแล้วหยุด (มักติดที่สคริปต์เซิร์ฟหรือ CPU)
-    /// ทำงานใน Auto mode ตอนเกมปิด — กราฟิกมีผลเฉพาะเมื่อเข้าเซิร์ฟผ่าน FrameX (ต้องตั้งก่อนเปิดเกม)
+    /// FPS เป้าหมาย: หลังเล่นเซิร์ฟเวอร์ที่บันทึกไว้ (เซิร์ฟเวอร์ของฉัน) แล้ว FPS เฉลี่ยต่ำกว่าเป้า → ลดกราฟิกของเซิร์ฟเวอร์นั้นลง 1 ขั้น (Balanced → Competitive → FPS)
+    /// ครั้งถัดไปที่เล่นเซิร์ฟเวอร์นั้นผ่านปุ่ม "เล่น" ของ FrameX: FPS ดีขึ้น ≥ 5% = เก็บไว้ / ไม่ดีขึ้น = คืนค่าเดิมแล้วหยุด (มักติดที่สคริปต์เซิร์ฟเวอร์หรือ CPU)
+    /// ทำงานใน Auto mode ตอนเกมปิด — กราฟิกมีผลเฉพาะเมื่อเข้าเซิร์ฟเวอร์ผ่าน FrameX (ต้องตั้งก่อนเปิดเกม)
     /// </summary>
     public static class AutoTune
     {
@@ -28,7 +28,7 @@ namespace FrameX.Tweaks
         private static readonly string[] Ladder = { "Balanced", "Competitive", "FPS" };
         public const double KeepGain = 0.05, Margin = 0.97;
 
-        // ---------------------------------------------------------------- ไฟล์ตั้งค่า + สถานะต่อเซิร์ฟ
+        // ---------------------------------------------------------------- ไฟล์ตั้งค่า + สถานะต่อเซิร์ฟเวอร์
         private static JObj Raw()
         {
             try { return System.IO.File.Exists(File) ? Json.ReadFile(File) as JObj ?? new JObj() : new JObj(); }
@@ -69,7 +69,7 @@ namespace FrameX.Tweaks
             ["PendAt"] = s.PendTo == null ? null : s.PendAt.ToString("s", Fmo.IC), ["Done"] = s.Done, ["Note"] = s.Note ?? ""
         };
 
-        /// <summary>สถานะสั้น ๆ ของเซิร์ฟ (แสดงในหน้า เซิร์ฟของฉัน) — null = ยังไม่มี</summary>
+        /// <summary>สถานะสั้น ๆ ของเซิร์ฟเวอร์ (แสดงในหน้า เซิร์ฟเวอร์ของฉัน) — null = ยังไม่มี</summary>
         public static string Status(string server)
         {
             var o = Raw();
@@ -79,14 +79,14 @@ namespace FrameX.Tweaks
             return string.IsNullOrEmpty(st.Note) ? null : st.Note;
         }
 
-        /// <summary>เริ่มปรับใหม่สำหรับเซิร์ฟนี้ (ล้างสถานะ "หยุดแล้ว")</summary>
+        /// <summary>เริ่มปรับใหม่สำหรับเซิร์ฟเวอร์นี้ (ล้างสถานะ "หยุดแล้ว")</summary>
         public static void Reset(string server)
         {
             var o = Raw();
             if (o["Servers"] is JObj sv && sv.Contains(server)) { sv.Remove(server); Json.WriteFile(File, o); }
         }
 
-        /// <summary>จำว่าเพิ่งกด "เล่น" เซิร์ฟไหน (ใช้จับคู่กับการเล่นที่ Auto mode บันทึก)</summary>
+        /// <summary>จำว่าเพิ่งกด "เล่น" เซิร์ฟเวอร์ไหน (ใช้จับคู่กับการเล่นที่ Auto mode บันทึก)</summary>
         public static void MarkLaunch(ServerProfile p)
         {
             try { Json.WriteFile(LaunchFile, new JObj { ["Name"] = p.Name, ["Graphics"] = p.Graphics ?? "", ["At"] = DateTime.Now.ToString("s", Fmo.IC) }); } catch { }
@@ -99,10 +99,10 @@ namespace FrameX.Tweaks
             return i >= 0 && i + 1 < Ladder.Length ? Ladder[i + 1] : null;
         }
 
-        /// <param name="current">กราฟิกที่ตั้งไว้ในเซิร์ฟ (Auto / Balanced / Competitive / FPS)</param>
+        /// <param name="current">กราฟิกที่ตั้งไว้ในเซิร์ฟเวอร์ (Auto / Balanced / Competitive / FPS)</param>
         /// <param name="effective">profile ที่ใช้จริง (Auto → ที่ AutoPick เลือก)</param>
         /// <param name="viaFrameX">การเล่นครั้งนี้เข้าผ่านปุ่ม เล่น ของ FrameX หลังจากตั้งค่าครั้งล่าสุด (กราฟิกที่ตั้งไว้ถูกใช้จริง)</param>
-        /// <returns>ข้อความแจ้งผู้ใช้ (null = ไม่มีอะไรเปลี่ยน) + กราฟิกใหม่ของเซิร์ฟ (null = ไม่เปลี่ยน)</returns>
+        /// <returns>ข้อความแจ้งผู้ใช้ (null = ไม่มีอะไรเปลี่ยน) + กราฟิกใหม่ของเซิร์ฟเวอร์ (null = ไม่เปลี่ยน)</returns>
         internal static (string msg, string newGfx) Decide(State st, string server, string current, string effective, double fps, double cpuBound, int target, bool viaFrameX)
         {
             var (msg, gfx) = DecideCore(st, server, ref current, ref effective, fps, cpuBound, target, viaFrameX, out string kept);
@@ -122,7 +122,7 @@ namespace FrameX.Tweaks
                 if (gain < KeepGain)
                 {
                     st.Done = true;
-                    st.Note = $"ลด {from} → {to} แล้ว FPS ไม่ดีขึ้น ({fps:0} เทียบ {fps / (1 + gain):0}) — คืนเป็น {from} แล้วหยุดปรับ (น่าจะติดที่สคริปต์ของเซิร์ฟหรือ CPU)";
+                    st.Note = $"ลด {from} → {to} แล้ว FPS ไม่ดีขึ้น ({fps:0} เทียบ {fps / (1 + gain):0}) — คืนเป็น {from} แล้วหยุดปรับ (น่าจะติดที่สคริปต์ของเซิร์ฟเวอร์หรือ CPU)";
                     return ($"{server}: {st.Note}", from);
                 }
                 st.Note = $"{from} → {to} ช่วยได้ +{gain * 100:0}% (FPS {fps:0})";
@@ -163,7 +163,7 @@ namespace FrameX.Tweaks
             DateTime.TryParse(rec.Str("Time"), Fmo.IC, System.Globalization.DateTimeStyles.None, out var start);
             string key = rec.Str("Server") ?? "";
 
-            // เซิร์ฟไหน: กด เล่น ใน FrameX ไม่เกิน 15 นาทีก่อนเกมเริ่ม / หรือเคยจับคู่ key ของเซิร์ฟนี้ไว้แล้ว
+            // เซิร์ฟเวอร์ไหน: กด เล่น ใน FrameX ไม่เกิน 15 นาทีก่อนเกมเริ่ม / หรือเคยจับคู่ key ของเซิร์ฟเวอร์นี้ไว้แล้ว
             string launched = null; DateTime launchAt = DateTime.MinValue;
             try
             {

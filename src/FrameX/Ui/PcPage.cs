@@ -15,7 +15,7 @@ using FrameX.Tweaks;
 
 namespace FrameX.Ui
 {
-    /// <summary>หน้า "ข้อมูลเครื่อง" — ดูอย่างเดียว: ค่าสด + กราฟ 60 วิ, อะไรกินเครื่องตอนนี้, คอขวดสำหรับ FiveM, สเปก/สุขภาพทั้งหมด</summary>
+    /// <summary>หน้า "ข้อมูลเครื่อง" — ดูอย่างเดียว: ค่าสด + กราฟ 60 วิ, อะไรกินเครื่องตอนนี้, คอขวดสำหรับ FiveM, สเป็ก/สุขภาพทั้งหมด</summary>
     public sealed class PcPage : DockPanel
     {
         private readonly StackPanel _colA = new StackPanel(), _colB = new StackPanel(), _wide = new StackPanel(), _procBody = new StackPanel();
@@ -40,12 +40,12 @@ namespace FrameX.Ui
             // ---- หัวเรื่อง
             var head = new DockPanel { Margin = new Thickness(6, 8, 4, 14), Background = Brushes.Transparent, Tag = "drag" };
             var refresh = new Button { Content = "รีเฟรช", Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            var copy = new Button { Content = "คัดลอกสเปก", Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = "คัดลอกเป็นข้อความ — ไม่มีชื่อเครื่อง / ผู้ใช้ / IP" };
+            var copy = new Button { Content = "คัดลอกสเป็ก", Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = "คัดลอกเป็นข้อความ — ไม่มีชื่อเครื่อง / ผู้ใช้ / IP" };
             refresh.Click += (s, e) => Load();
             copy.Click += (s, e) =>
             {
                 if (_data == null) return;
-                try { Clipboard.SetText(SysInfo.Text(_data)); Fmo.Log("คัดลอกสเปกเครื่องแล้ว — วางในกลุ่ม/ฟอรัมได้เลย (Ctrl+V)", LogLevel.OK); copy.Content = "คัดลอกแล้ว ✓"; }
+                try { Clipboard.SetText(SysInfo.Text(_data)); Fmo.Log("คัดลอกสเป็กเครื่องแล้ว — วางในกลุ่ม/ฟอรัมได้เลย (Ctrl+V)", LogLevel.OK); copy.Content = "คัดลอกแล้ว ✓"; }
                 catch (Exception ex) { Fmo.Log("คัดลอกไม่ได้: " + ex.Message, LogLevel.ERR); }
             };
             DockPanel.SetDock(refresh, Dock.Right); DockPanel.SetDock(copy, Dock.Right);
@@ -67,7 +67,7 @@ namespace FrameX.Ui
                 tiles.Children.Add(Tile(key, label, icon, tint, max));
             DockPanel.SetDock(tiles, Dock.Top); Children.Add(tiles);
 
-            // ---- เนื้อหา: คอขวด (เต็มกว้าง) · อะไรกินเครื่องตอนนี้ · การ์ดสเปก 2 คอลัมน์
+            // ---- เนื้อหา: คอขวด (เต็มกว้าง) · อะไรกินเครื่องตอนนี้ · การ์ดสเป็ก 2 คอลัมน์
             var cols = new Grid();
             cols.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             cols.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -176,7 +176,7 @@ namespace FrameX.Ui
         }
 
         // ================================================================ เปิด / ปิดหน้า
-        /// <summary>เรียกเมื่อเปิดหน้า: เริ่มค่าสด + โหลดสเปก (ครั้งแรก)</summary>
+        /// <summary>เรียกเมื่อเปิดหน้า: เริ่มค่าสด + โหลดสเป็ก (ครั้งแรก)</summary>
         public void ShowPage()
         {
             if (_sampler == null) { try { _sampler = new Sampler(0); _sampler.Start(); } catch { _sampler = null; } }

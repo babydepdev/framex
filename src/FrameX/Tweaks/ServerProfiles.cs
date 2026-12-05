@@ -9,7 +9,7 @@ using Microsoft.Win32;
 
 namespace FrameX.Tweaks
 {
-    /// <summary>เซิร์ฟที่บันทึกไว้ + กราฟิกที่ใช้กับเซิร์ฟนั้น (กด "เล่น" = ตั้งกราฟิกแล้วเข้าเซิร์ฟเลย)</summary>
+    /// <summary>เซิร์ฟเวอร์ที่บันทึกไว้ + กราฟิกที่ใช้กับเซิร์ฟเวอร์นั้น (กด "เล่น" = ตั้งกราฟิกแล้วเข้าเซิร์ฟเวอร์เลย)</summary>
     public sealed class ServerProfile
     {
         public string Name, Code, Graphics;   // Graphics "" = ไม่เปลี่ยน
@@ -65,15 +65,15 @@ namespace FrameX.Tweaks
 
         public static string FiveMExe => Path.Combine(FiveM.Paths().Root, "FiveM.exe");
 
-        /// <summary>ตั้งกราฟิก (ถ้าเกมปิดอยู่) แล้วสั่ง FiveM เข้าเซิร์ฟ</summary>
+        /// <summary>ตั้งกราฟิก (ถ้าเกมปิดอยู่) แล้วสั่ง FiveM เข้าเซิร์ฟเวอร์</summary>
         public static void Play(ServerProfile p)
         {
-            string code = NormalizeCode(p.Code) ?? throw new FmoException("รหัสเซิร์ฟไม่ถูกต้อง: " + p.Code);
-            Fmo.Log($"เข้าเซิร์ฟ '{p.Name}' ({code})", LogLevel.HEAD);
-            AutoTune.MarkLaunch(p);   // ให้ Auto mode รู้ว่าการเล่นครั้งนี้คือเซิร์ฟไหน (FPS เป้าหมาย)
+            string code = NormalizeCode(p.Code) ?? throw new FmoException("รหัสเซิร์ฟเวอร์ไม่ถูกต้อง: " + p.Code);
+            Fmo.Log($"เข้าเซิร์ฟเวอร์ '{p.Name}' ({code})", LogLevel.HEAD);
+            AutoTune.MarkLaunch(p);   // ให้ Auto mode รู้ว่าการเล่นครั้งนี้คือเซิร์ฟเวอร์ไหน (FPS เป้าหมาย)
             if (!string.IsNullOrEmpty(p.Graphics))
             {
-                if (FiveM.Running()) Fmo.Log("  FiveM เปิดอยู่ — ไม่เปลี่ยนกราฟิก (เกมจะเขียนทับ) ปิดเกมแล้วกดเล่นใหม่ถ้าต้องการกราฟิกของเซิร์ฟนี้", LogLevel.WARN);
+                if (FiveM.Running()) Fmo.Log("  FiveM เปิดอยู่ — ไม่เปลี่ยนกราฟิก (เกมจะเขียนทับ) ปิดเกมแล้วกดเล่นใหม่ถ้าต้องการกราฟิกของเซิร์ฟเวอร์นี้", LogLevel.WARN);
                 else Engine.RunSingle("fivem.graphics", new JObj { ["Profile"] = p.Graphics }, false);
             }
             Launch(code);
@@ -81,7 +81,7 @@ namespace FrameX.Tweaks
 
         /// <summary>
         /// เปิด FiveM.exe fivem://connect/... ด้วยสิทธิ์ผู้ใช้ปกติ (token ของ Explorer) ไม่ใช่สิทธิ์ admin ของโปรแกรมนี้
-        /// (เกมที่รันเป็น admin = mod/สคริปต์ของเซิร์ฟก็ได้สิทธิ์ admin ไปด้วย) — ถ้าเกมเปิดอยู่แล้ว FiveM ส่งคำสั่งต่อให้ตัวที่เปิดอยู่เอง
+        /// (เกมที่รันเป็น admin = mod/สคริปต์ของเซิร์ฟเวอร์ก็ได้สิทธิ์ admin ไปด้วย) — ถ้าเกมเปิดอยู่แล้ว FiveM ส่งคำสั่งต่อให้ตัวที่เปิดอยู่เอง
         /// </summary>
         public static void Launch(string code)
         {
@@ -93,13 +93,13 @@ namespace FrameX.Tweaks
             Fmo.Log("  สั่ง FiveM เข้า " + code, LogLevel.OK);
         }
 
-        /// <summary>ทางลัดบน Desktop ของผู้ใช้: ดับเบิลคลิก = ตั้งกราฟิก + เข้าเซิร์ฟ</summary>
+        /// <summary>ทางลัดบน Desktop ของผู้ใช้: ดับเบิลคลิก = ตั้งกราฟิก + เข้าเซิร์ฟเวอร์</summary>
         public static string CreateShortcut(ServerProfile p)
         {
             string desk = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
             string lnk = Path.Combine(desk, "FiveM - " + CleanName(p.Name) + ".lnk");
             string fiveIcon = System.IO.File.Exists(FiveMExe) ? FiveMExe : null;   // ใช้ไอคอน FiveM ให้หาง่ายบน Desktop
-            ShellNative.CreateShortcut(lnk, Fmo.ExePath, "-Play \"" + CleanName(p.Name) + "\"", "เข้าเซิร์ฟ " + p.Name + " ด้วย FrameX", fiveIcon);
+            ShellNative.CreateShortcut(lnk, Fmo.ExePath, "-Play \"" + CleanName(p.Name) + "\"", "เข้าเซิร์ฟเวอร์ " + p.Name + " ด้วย FrameX", fiveIcon);
             Fmo.Log("สร้างทางลัด " + lnk, LogLevel.OK);
             return lnk;
         }

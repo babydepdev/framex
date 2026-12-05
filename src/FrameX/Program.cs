@@ -103,16 +103,16 @@ namespace FrameX
   -AbTest <tweak> [-Rounds 2] [-Seconds 30]           A/B test: สลับเปิด/ปิด tweak ระหว่างเล่นแล้วเทียบ FPS
   -Monitor [-Seconds 60]       ดู GPU / VRAM / CPU / ความร้อน / DPC สด
   -Crashes [-Days 30]          วิเคราะห์ crash ของ FiveM (Event Log + log FiveM)
-  -NetTest <ip:port|cfx.re/join/xxx> [-Label x]   ping / jitter / loss ไปเซิร์ฟ + เราเตอร์
+  -NetTest <ip:port|cfx.re/join/xxx> [-Label x]   ping / jitter / loss ไปเซิร์ฟเวอร์ + เราเตอร์
   -Drift [-Reapply]            ตรวจ tweak ที่ Windows เปลี่ยนกลับ (-Reapply = ใช้อีกครั้ง)
   -Health                      สุขภาพเครื่อง: รวมผลทุกตัวตรวจ เรียงตามความด่วน (exit 3 = มีเรื่องด่วน)
-  -AdminReport [-Days 30]      ข้อความรายงานสำหรับแอดมินเซิร์ฟ (วางใน Discord)
+  -AdminReport [-Days 30]      ข้อความรายงานสำหรับแอดมินเซิร์ฟเวอร์ (วางใน Discord)
   -Plays                       ปัญหาที่เกิดซ้ำจากการเล่นจริง (Auto mode เก็บให้)
-  -Fps                         ประวัติ FPS จากการเล่นจริง (แยกเซิร์ฟ / ก่อน-หลังเปลี่ยน driver / tweak) + สาเหตุที่เกมสะดุด
-  -Profiler <file.json> [-Frames 500]   อ่านไฟล์จาก 'profiler saveJSON' (F8 ในเกม) ว่า resource ไหนของเซิร์ฟกิน FPS
-  -Servers [-Days 30]          วิเคราะห์เซิร์ฟจาก log FiveM: เวลาเข้า, script error, ค้าง, โหลด asset, ดาวน์โหลดล้มเหลว
+  -Fps                         ประวัติ FPS จากการเล่นจริง (แยกเซิร์ฟเวอร์ / ก่อน-หลังเปลี่ยน driver / tweak) + สาเหตุที่เกมสะดุด
+  -Profiler <file.json> [-Frames 500]   อ่านไฟล์จาก 'profiler saveJSON' (F8 ในเกม) ว่า resource ไหนของเซิร์ฟเวอร์กิน FPS
+  -Servers [-Days 30]          วิเคราะห์เซิร์ฟเวอร์จาก log FiveM: เวลาเข้า, script error, ค้าง, โหลด asset, ดาวน์โหลดล้มเหลว
   -CleanBuilds [-DryRun]       ลบไฟล์เกมของ build/client เก่าใน game-storage ที่ไม่ได้ใช้
-  -CleanNui [-Days 30] [-DryRun]   ลบ NUI storage ของเซิร์ฟที่ไม่ได้เข้าเกิน N วัน
+  -CleanNui [-Days 30] [-DryRun]   ลบ NUI storage ของเซิร์ฟเวอร์ที่ไม่ได้เข้าเกิน N วัน
   -Plugins on|off              เปิด/ปิด ReShade/ENB ในโฟลเดอร์ plugins (ย้ายไฟล์ ไม่ลบ)
   -Mods on|off                 เปิด/ปิด mods ฝั่ง client ใน FiveM.app\mods (ย้ายไฟล์ ไม่ลบ)
   -Channel production|beta|canary   ช่องอัปเดตของ FiveM
@@ -131,7 +131,7 @@ namespace FrameX
   -ImportCode <โค้ด> [-DryRun]   ใช้ชุดตั้งค่าจากโค้ดแชร์ (แสดงรายการก่อน ถามยืนยัน)
   -DnsTest [-Apply]            วัดความเร็ว DNS หลายเจ้า (-Apply = ตั้งตัวที่เร็วสุด ย้อนได้)
   -Bundle [-Dumps]             รวม log/ผลวิเคราะห์ crash เป็น zip บน Desktop (-Dumps = ใส่ไฟล์ .dmp)
-  -Play <ชื่อเซิร์ฟ>            ตั้งกราฟิกตามเซิร์ฟที่บันทึกไว้แล้วเข้าเซิร์ฟ
+  -Play <ชื่อเซิร์ฟเวอร์>            ตั้งกราฟิกตามเซิร์ฟเวอร์ที่บันทึกไว้แล้วเข้าเซิร์ฟเวอร์
   -CheckUpdate / -Update       ตรวจ / ติดตั้งเวอร์ชันใหม่จาก GitHub Releases
   -CompatCheck                 ตรวจว่า tweak ทุกตัวอ่านสถานะ/จำลองบนเครื่องนี้ได้ไม่ error (ส่งผลให้ผู้พัฒนาได้)
   -FiveMPath <dir>             โฟลเดอร์ FiveM (ค่าเริ่ม %LOCALAPPDATA%\FiveM)
@@ -317,7 +317,7 @@ namespace FrameX
                     if (d.Fix != "") Out("         -> " + d.Fix, ConsoleColor.DarkGray);
                 }
                 var (cfg, notes) = Diagnostics.Recommend(hw);
-                Out("\n== แนะนำตามสเปก ==", ConsoleColor.DarkYellow);
+                Out("\n== แนะนำตามสเป็ก ==", ConsoleColor.DarkYellow);
                 foreach (var n in notes) Out(n);
                 string outp = Path.Combine(Fmo.Root, "config", "recommended.json");
                 Json.WriteFile(outp, cfg);
@@ -375,7 +375,7 @@ namespace FrameX
                 if (rep.Resources.Count > 0) { Out(""); Out(ScriptProfiler.AdminText(rep)); }
                 return 0;
             }
-            if (a.Has("adminreport")) { Out(FiveMInsight.AdminText(IntOpt("days", 30, 1, 365)) ?? "ไม่พบประวัติการเข้าเซิร์ฟใน log"); return 0; }
+            if (a.Has("adminreport")) { Out(FiveMInsight.AdminText(IntOpt("days", 30, 1, 365)) ?? "ไม่พบประวัติการเข้าเซิร์ฟเวอร์ใน log"); return 0; }
             if (a.Has("health"))
             {
                 var rep = Health.Build(step => Out("  ... " + step, ConsoleColor.DarkGray));
@@ -531,7 +531,7 @@ namespace FrameX
             if (a.Has("play"))
             {
                 var p = ServerProfiles.Find(a["play"]);
-                if (p == null) { Fmo.Log($"ไม่พบเซิร์ฟชื่อ '{a["play"]}' — เพิ่มที่หน้า เครื่องมือ > เซิร์ฟของฉัน", LogLevel.ERR); return 2; }
+                if (p == null) { Fmo.Log($"ไม่พบเซิร์ฟเวอร์ชื่อ '{a["play"]}' — เพิ่มที่หน้า เครื่องมือ > เซิร์ฟเวอร์ของฉัน", LogLevel.ERR); return 2; }
                 ServerProfiles.Play(p);
                 return 0;
             }

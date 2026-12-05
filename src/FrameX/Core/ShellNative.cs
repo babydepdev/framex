@@ -72,7 +72,7 @@ namespace FrameX.Core
         private static extern bool CreateProcessWithTokenW(IntPtr token, int logonFlags, string app, StringBuilder cmd, int flags, IntPtr env, string cwd, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
 
         /// <summary>
-        /// เริ่มโปรแกรมด้วยสิทธิ์เดียวกับ Explorer (ผู้ใช้ปกติ ไม่ elevated) — ใช้เปิดเกม: เกม/สคริปต์ของเซิร์ฟไม่ควรได้สิทธิ์ admin
+        /// เริ่มโปรแกรมด้วยสิทธิ์เดียวกับ Explorer (ผู้ใช้ปกติ ไม่ elevated) — ใช้เปิดเกม: เกม/สคริปต์ของเซิร์ฟเวอร์ไม่ควรได้สิทธิ์ admin
         /// </summary>
         public static int StartUnelevated(string exe, string args, string cwd)
         {

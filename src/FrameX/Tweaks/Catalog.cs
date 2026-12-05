@@ -92,7 +92,7 @@ namespace FrameX.Tweaks
                        "- BoostMode: 0=ปิด 1=Enabled 2=Aggressive 3=Efficient 4=Efficient Aggressive\n" +
                        "- EnergyPerfPreference (EPP): 0=performance สูงสุด ... 100=ประหยัดไฟ\n" +
                        "- DisableIdle=true: ปิด C-state idle — CPU ร้อนมาก ใช้เฉพาะเดสก์ท็อประบายความร้อนดี\n" +
-                       "ApplyOnBattery=false: ตอนใช้แบตตั้งค่าแบบประหยัด (plan ที่คัดลอกมามีค่าตอนใช้แบตแรงอยู่แล้ว)\n" +
+                       "ApplyOnBattery=false: ตอนใช้แบตเตอรี่ตั้งค่าแบบประหยัด (plan ที่คัดลอกมามีค่าตอนใช้แบตเตอรี่แรงอยู่แล้ว)\n" +
                        "ย้อนกลับ = กลับไป plan เดิมและลบ plan ของโปรแกรม",
                 Params = new JObj { ["MinProcessorState"] = 100L, ["MaxProcessorState"] = 100L, ["DisableCoreParking"] = true, ["DisableUsbSuspend"] = true, ["PcieAspmOff"] = true, ["DiskNeverSleep"] = true, ["ApplyOnBattery"] = false, ["BoostMode"] = 2L, ["EnergyPerfPreference"] = 0L, ["DisableIdle"] = false, ["PlanName"] = "FiveM Ultimate (FrameX)" },
                 Apply = p =>
@@ -134,7 +134,7 @@ namespace FrameX.Tweaks
                     {
                         foreach (var dc in new[] { new[] { "SUB_PROCESSOR", "PROCTHROTTLEMIN", "5" }, new[] { "SUB_PROCESSOR", "PROCTHROTTLEMAX", "100" }, new[] { "SUB_PROCESSOR", "PERFBOOSTMODE", "1" }, new[] { "SUB_PROCESSOR", "PERFEPP", "50" }, new[] { "SUB_PROCESSOR", "IDLEDISABLE", "0" }, new[] { "SUB_PROCESSOR", "CPMINCORES", "10" }, new[] { "SUB_DISK", "DISKIDLE", "600" }, new[] { "SUB_PCIEXPRESS", "ASPM", "2" } })
                             Native.Do(true, "powercfg.exe", "-setdcvalueindex", g, dc[0], dc[1], dc[2]);
-                        Fmo.Log("  ตอนใช้แบต: ตั้งค่าแบบประหยัด (ApplyOnBattery=false)");
+                        Fmo.Log("  ตอนใช้แบตเตอรี่: ตั้งค่าแบบประหยัด (ApplyOnBattery=false)");
                     }
                     Native.Do("powercfg.exe", "-setactive", g);
                 },
@@ -154,7 +154,7 @@ namespace FrameX.Tweaks
                 Id = "power.hibernate", Category = "Power", Risk = "Low",
                 Name = "ปิด Hibernate / Fast Startup",
                 Desc = "ปิด hiberfil.sys (คืนพื้นที่ดิสก์เท่ากับขนาด RAM) และปิด Fast Startup ทุกครั้งที่เปิดเครื่องเป็น clean boot ของ driver จริง ๆ ลดปัญหา driver ค้าง\n" +
-                       "โน้ตบุ๊ก: ข้ามอัตโนมัติ (ถ้าปิด hibernate เครื่องจะดับทันทีตอนแบตวิกฤต) — ตั้ง AllowOnLaptop=true ถ้าต้องการ",
+                       "โน้ตบุ๊ก: ข้ามอัตโนมัติ (ถ้าปิด hibernate เครื่องจะดับทันทีตอนแบตเตอรี่วิกฤต) — ตั้ง AllowOnLaptop=true ถ้าต้องการ",
                 Params = new JObj { ["AllowOnLaptop"] = false },
                 Apply = p =>
                 {
@@ -362,7 +362,7 @@ namespace FrameX.Tweaks
             {
                 Id = "fivem.cache", Category = "FiveM", Risk = "Low",
                 Name = "ล้าง Cache FiveM (คงไฟล์เกมไว้)",
-                Desc = "ลบ data\\cache (เว้น subprocess) / server-cache / server-cache-priv / crashes / logs ที่สะสมจนโหลดช้า texture หาย หรือกระตุกตอนเข้าเมือง\nไม่ลบ game-storage (ไม่ต้องโหลดเกมใหม่) — ครั้งแรกหลังล้างจะโหลดเข้าเซิร์ฟนานขึ้นเล็กน้อย\n*ข้ามถ้า FiveM เปิดอยู่ / ย้อนกลับไม่ได้ (เป็นแค่ cache)",
+                Desc = "ลบ data\\cache (เว้น subprocess) / server-cache / server-cache-priv / crashes / logs ที่สะสมจนโหลดช้า texture หาย หรือกระตุกตอนเข้าเมือง\nไม่ลบ game-storage (ไม่ต้องโหลดเกมใหม่) — ครั้งแรกหลังล้างจะโหลดเข้าเซิร์ฟเวอร์นานขึ้นเล็กน้อย\n*ข้ามถ้า FiveM เปิดอยู่ / ย้อนกลับไม่ได้ (เป็นแค่ cache)",
                 Params = new JObj { ["Folders"] = L("cache", "server-cache", "server-cache-priv"), ["IncludeCrashes"] = true, ["IncludeLogs"] = true, ["KeepSubprocess"] = true },
                 Apply = p =>
                 {
@@ -414,7 +414,7 @@ namespace FrameX.Tweaks
             {
                 Id = "fivem.defender", Category = "FiveM", Risk = "Medium",
                 Name = "Windows Defender: ยกเว้นการสแกนโฟลเดอร์/โพรเซส FiveM",
-                Desc = "Defender สแกนไฟล์ cache/stream นับหมื่นไฟล์ตอนเข้าเซิร์ฟและตอนขับรถเข้าพื้นที่ใหม่ ทำให้โหลดช้าและ stutter\nเพิ่ม exclusion โฟลเดอร์ FiveM และ process ของเกมแบบ path เต็ม (ไม่ยกเว้นไฟล์ชื่อเดียวกันที่อื่น) — ใส่ path เพิ่มได้ใน ExtraPaths\n⚠ ไฟล์ในโฟลเดอร์นี้จะไม่ถูกสแกน — ดาวน์โหลด mod/menu จากแหล่งไม่น่าเชื่อถือจะเสี่ยงขึ้น",
+                Desc = "Defender สแกนไฟล์ cache/stream นับหมื่นไฟล์ตอนเข้าเซิร์ฟเวอร์และตอนขับรถเข้าพื้นที่ใหม่ ทำให้โหลดช้าและ stutter\nเพิ่ม exclusion โฟลเดอร์ FiveM และ process ของเกมแบบ path เต็ม (ไม่ยกเว้นไฟล์ชื่อเดียวกันที่อื่น) — ใส่ path เพิ่มได้ใน ExtraPaths\n⚠ ไฟล์ในโฟลเดอร์นี้จะไม่ถูกสแกน — ดาวน์โหลด mod/menu จากแหล่งไม่น่าเชื่อถือจะเสี่ยงขึ้น",
                 Params = new JObj { ["IncludeFiveMFolder"] = true, ["IncludeProcesses"] = true, ["ExtraPaths"] = new List<object>() },
                 Apply = p =>
                 {
@@ -546,7 +546,7 @@ namespace FrameX.Tweaks
             {
                 Id = "net.delivery", Category = "Network", Risk = "Low",
                 Name = "ปิด Delivery Optimization (P2P Update)",
-                Desc = "กัน Windows แชร์ไฟล์ update ให้เครื่องอื่นผ่านเน็ตของคุณ ซึ่งกิน upload และทำให้ ping แกว่ง (DODownloadMode=0)",
+                Desc = "กัน Windows แชร์ไฟล์ update ให้เครื่องอื่นผ่านอินเทอร์เน็ตของคุณ ซึ่งกิน upload และทำให้ ping แกว่ง (DODownloadMode=0)",
                 Registry = p => new[] { D("HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization", "DODownloadMode", 0) }
             });
 
@@ -554,7 +554,7 @@ namespace FrameX.Tweaks
             {
                 Id = "net.flushdns", Category = "Network", Risk = "Low",
                 Name = "Flush DNS / Reset Winsock (เลือกได้)",
-                Desc = "ล้าง DNS cache แก้ปัญหาเข้าเซิร์ฟไม่ได้/โหลด resource ค้าง\nResetWinsock=true จะรีเซ็ต Winsock (ต้องรีสตาร์ต, ใช้เมื่อเน็ตมีปัญหาเท่านั้น — ย้อนกลับไม่ได้)",
+                Desc = "ล้าง DNS cache แก้ปัญหาเข้าเซิร์ฟเวอร์ไม่ได้/โหลด resource ค้าง\nResetWinsock=true จะรีเซ็ต Winsock (ต้องรีสตาร์ต, ใช้เมื่ออินเทอร์เน็ตมีปัญหาเท่านั้น — ย้อนกลับไม่ได้)",
                 Params = new JObj { ["ResetWinsock"] = false },
                 Apply = p =>
                 {
@@ -571,7 +571,7 @@ namespace FrameX.Tweaks
                        "- *EEE, EnableGreenEthernet, GigaLite, PowerSavingMode, ... = 0 : ลด ping spike จากการที่การ์ดเข้าโหมดประหยัดไฟ\n" +
                        "- DisableInterruptModeration=true: ลด latency แต่เพิ่ม CPU (ค่าเริ่ม: ไม่แตะ)\n" +
                        "- DisablePowerManagement: ปิดเฉพาะ 'Allow the computer to turn off this device' (ไม่แตะ Wake-on-LAN)\n" +
-                       "*มีผลหลังรีสตาร์ต (ไม่ตัดเน็ตระหว่าง Apply)",
+                       "*มีผลหลังรีสตาร์ต (ไม่ตัดอินเทอร์เน็ตระหว่าง Apply)",
                 Params = new JObj
                 {
                     ["DisablePowerManagement"] = true, ["DisableInterruptModeration"] = false,
@@ -601,7 +601,7 @@ namespace FrameX.Tweaks
             {
                 Id = "net.dns", Category = "Network", Risk = "Low",
                 Name = "ตั้ง DNS เร็ว (Cloudflare / Google)",
-                Desc = "เปลี่ยน DNS (IPv4) ของการ์ดแลนที่เชื่อมต่ออยู่ ช่วย resolve ชื่อเซิร์ฟ/โหลด resource จาก CDN เร็วและเสถียรขึ้น (ไม่ได้ลด ping ในเกมโดยตรง)\nServers: 1.1.1.1, 1.0.0.1 (Cloudflare) | 8.8.8.8, 8.8.4.4 (Google)\nกู้คืนจะคืนค่าเดิมราย adapter (DHCP หรือค่าที่ตั้งไว้) — ไม่แตะ DNS IPv6",
+                Desc = "เปลี่ยน DNS (IPv4) ของการ์ดแลนที่เชื่อมต่ออยู่ ช่วย resolve ชื่อเซิร์ฟเวอร์/โหลด resource จาก CDN เร็วและเสถียรขึ้น (ไม่ได้ลด ping ในเกมโดยตรง)\nServers: 1.1.1.1, 1.0.0.1 (Cloudflare) | 8.8.8.8, 8.8.4.4 (Google)\nกู้คืนจะคืนค่าเดิมราย adapter (DHCP หรือค่าที่ตั้งไว้) — ไม่แตะ DNS IPv6",
                 Params = new JObj { ["Servers"] = L("1.1.1.1", "1.0.0.1") },
                 Apply = p =>
                 {
@@ -888,7 +888,7 @@ namespace FrameX.Tweaks
             {
                 Id = "sys.startup", Category = "System", Risk = "Low",
                 Name = "ปิดโปรแกรมเปิดพร้อม Windows (ตามรายการ)",
-                Desc = "ปิด startup apps ที่ชื่อตรงกับ DisablePatterns (ใช้ * ได้) ด้วยกลไกเดียวกับ Task Manager > Startup (StartupApproved — เปิดกลับได้ทุกเมื่อ)\nจัดการทีละตัวได้ที่หน้า เครื่องมือ > โปรแกรมเปิดพร้อม Windows\n*ไม่ใส่ Discord/Steam เพราะเซิร์ฟ FiveM หลายที่ต้องใช้",
+                Desc = "ปิด startup apps ที่ชื่อตรงกับ DisablePatterns (ใช้ * ได้) ด้วยกลไกเดียวกับ Task Manager > Startup (StartupApproved — เปิดกลับได้ทุกเมื่อ)\nจัดการทีละตัวได้ที่หน้า เครื่องมือ > โปรแกรมเปิดพร้อม Windows\n*ไม่ใส่ Discord/Steam เพราะเซิร์ฟเวอร์ FiveM หลายที่ต้องใช้",
                 Params = new JObj { ["DisablePatterns"] = L("OneDrive*", "*Teams*", "Spotify*", "EpicGamesLauncher*", "MicrosoftEdgeAutoLaunch*", "Skype*", "Cortana*", "Copilot*", "CCleaner*", "AdobeGCInvoker*") },
                 Apply = p =>
                 {
@@ -940,7 +940,7 @@ namespace FrameX.Tweaks
             {
                 Id = "sys.pagefile", Category = "System", Risk = "Low", Reboot = true,
                 Name = "Pagefile: ให้ Windows จัดการเอง (กัน FiveM crash เมื่อ RAM เต็ม)",
-                Desc = "FiveM + เซิร์ฟที่มี MLO/รถ addon เยอะ ใช้ RAM + commit สูงมาก — ถ้า pagefile ถูกปิดหรือเล็กเกินไป เกมจะ crash แบบ ERR_MEM_* / out of memory\n" +
+                Desc = "FiveM + เซิร์ฟเวอร์ที่มี MLO/รถ addon เยอะ ใช้ RAM + commit สูงมาก — ถ้า pagefile ถูกปิดหรือเล็กเกินไป เกมจะ crash แบบ ERR_MEM_* / out of memory\n" +
                        "การปิด pagefile ไม่ได้ทำให้เร็วขึ้น (ความเชื่อผิด)\n" +
                        "Mode: auto = System managed ทุกไดรฟ์ (แนะนำ) | fixed = กำหนดเองบนไดรฟ์ Drive ขนาด MinMB-MaxMB (ควรเป็น SSD)",
                 Params = new JObj { ["Mode"] = "auto", ["Drive"] = "C:", ["MinMB"] = 16384L, ["MaxMB"] = 32768L },
@@ -1230,7 +1230,7 @@ namespace FrameX.Tweaks
                        "- ตั้ง Priority / Affinity ให้ process เกม (ดู booster.live)\n" +
                        "- KillBackground=true จะปิดโปรแกรมใน KillProcesses ด้วย\n" +
                        "- DriftCheck=true: ตรวจทุก 6 ชั่วโมงว่า Windows Update เปลี่ยน tweak กลับไหม แล้วแจ้งเตือนที่มุมจอ\n" +
-                       "- PlayStats=true: เก็บสรุปการเล่นแต่ละครั้ง (VRAM / ความร้อน / NUI ของเซิร์ฟ / DPC) แล้วเตือนเมื่อปัญหาเกิดซ้ำ\n" +
+                       "- PlayStats=true: เก็บสรุปการเล่นแต่ละครั้ง (VRAM / ความร้อน / NUI ของเซิร์ฟเวอร์ / DPC) แล้วเตือนเมื่อปัญหาเกิดซ้ำ\n" +
                        "⚠ ต้องติดตั้งโปรแกรม (Program Files) ก่อน — task สิทธิ์ admin รันได้เฉพาะจากโฟลเดอร์ที่ผู้ใช้ธรรมดาแก้ไม่ได้\nย้อนกลับรายการนี้ = ลบ task",
                 Params = new JObj
                 {
@@ -1293,7 +1293,7 @@ namespace FrameX.Tweaks
         public static readonly string[] ProtectedServices = { "XboxGipSvc", "Spooler", "Audiosrv", "AudioEndpointBuilder", "Dhcp", "Dnscache", "NlaSvc", "netprofm", "nsi", "LanmanWorkstation", "RpcSs", "RpcEptMapper", "DcomLaunch", "EventLog", "Winmgmt", "BFE", "mpssvc", "WinDefend", "SecurityHealthService", "wuauserv", "TrustedInstaller", "PlugPlay", "Power", "ProfSvc", "Schedule", "SamSs", "LSM", "gpsvc", "CryptSvc", "BrokerInfrastructure", "SystemEventsBroker", "CoreMessagingRegistrar", "StateRepository", "UserManager", "Themes", "SysMain", "WSearch",
             // ความปลอดภัย/อัปเดต/รหัสผ่าน — ปิดแล้วเครื่องเสี่ยงหรือ Windows Update พัง
             "wscsvc", "WdNisSvc", "WdBoot", "WdFilter", "Sense", "SgrmBroker", "UsoSvc", "WaaSMedicSvc", "BITS", "VaultSvc", "KeyIso", "Appinfo", "AppIDSvc",
-            // เน็ต Wi-Fi
+            // อินเทอร์เน็ต Wi-Fi
             "WlanSvc", "Wcmsvc" };
     }
 }

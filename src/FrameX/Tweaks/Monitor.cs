@@ -22,7 +22,7 @@ namespace FrameX.Tweaks
         public Dictionary<int, double> GpuByPid;                             // % GPU (3D) ราย process
         public long ThrottleMask = -1;   // NVIDIA clocks_event_reasons
         public bool GameRunning;
-        // NUI = process ChromeBrowser ของ FiveM (HUD / โทรศัพท์ / inventory ของเซิร์ฟ) — % ของ CPU ทั้งเครื่อง
+        // NUI = process ChromeBrowser ของ FiveM (HUD / โทรศัพท์ / inventory ของเซิร์ฟเวอร์) — % ของ CPU ทั้งเครื่อง
         public double GameCpu = -1, NuiCpu = -1, NuiGpu = -1, NuiRamMB = -1; public int NuiCount;
         /// <summary>โปรแกรมอื่นที่ใช้ CPU/GPU/ดิสก์ในวินาทีนั้น (เฉพาะเมื่อ Sampler.TrackOthers) — ใช้หาว่าอะไรทำให้กระตุก</summary>
         public List<ProcLoad> Others;
@@ -68,7 +68,7 @@ namespace FrameX.Tweaks
                 string game = VramGameMaxMB > 0 ? $" (FiveM ใช้ {VramGameMaxMB / 1024:0.0} GB)" : "";
                 string msg = $"VRAM ใช้สูงสุด {VramUsedMaxMB / 1024:0.0} / {VramTotalMB / 1024:0.0} GB ({pct:0}%){game}";
                 if (pct >= 95) f.Add(new Finding("BAD", "VRAM", msg + " — เต็ม: texture จะถูกดันไป RAM → texture loss / กระตุกตอนขับรถ", "ลด TextureQuality (กราฟิก 'Auto (ตาม VRAM)'), ลดความละเอียด, ปิด Chrome/Discord ที่ใช้ GPU, ล้าง cache FiveM"));
-                else if (pct >= 85) f.Add(new Finding("WARN", "VRAM", msg + " — ใกล้เต็ม (เซิร์ฟที่มี MLO/รถ addon เยอะจะเต็มได้)", "ลด TextureQuality ลง 1 ระดับ หรือใช้กราฟิก 'Auto (ตาม VRAM)'"));
+                else if (pct >= 85) f.Add(new Finding("WARN", "VRAM", msg + " — ใกล้เต็ม (เซิร์ฟเวอร์ที่มี MLO/รถ addon เยอะจะเต็มได้)", "ลด TextureQuality ลง 1 ระดับ หรือใช้กราฟิก 'Auto (ตาม VRAM)'"));
                 else f.Add(new Finding("OK", "VRAM", msg));
             }
             else if (VramGameMaxMB > 0) f.Add(new Finding("INFO", "VRAM", $"FiveM ใช้ VRAM สูงสุด {VramGameMaxMB / 1024:0.0} GB (อ่านขนาด VRAM รวมไม่ได้)"));
@@ -82,21 +82,21 @@ namespace FrameX.Tweaks
             if (GpuDeltaMax >= 30 && GpuHotspotMax >= 85) f.Add(new Finding("WARN", "ความร้อน", $"hotspot ร้อนกว่า edge ถึง {GpuDeltaMax:0}°C", "ปกติต่างกัน 10-25°C — ถ้าต่างเกิน 30°C ตอนโหลดหนัก มักเป็น thermal paste แห้ง/ฮีตซิงก์แนบไม่สนิท (ส่งเคลมหรือเปลี่ยน paste)"));
             if (PowerCapPct > 50 && GpuUtilAvg >= 90) f.Add(new Finding("INFO", "พลังงาน", $"การ์ดจอชน power limit {PowerCapPct:0}% ของเวลา (ปกติของการ์ดที่ทำงานเต็ม)", IsLaptop ? "โน้ตบุ๊ก: เสียบสายชาร์จ + ตั้งโหมด Performance/Turbo ในโปรแกรมของเครื่อง" : ""));
             if (CpuPerfAvg > 0 && CpuPerfAvg < 85 && CpuUtilAvg > 30)
-                f.Add(new Finding("WARN", "CPU", $"CPU วิ่งเฉลี่ยแค่ {CpuPerfAvg:0}% ของความเร็วพื้นฐาน (ต่ำสุด {CpuPerfMin:0}%) — ถูกลดความเร็ว", "สาเหตุ: ความร้อน (ตรวจซิงก์/พัดลม CPU), power plan ประหยัดไฟ (เปิด power.plan), โน้ตบุ๊กใช้แบต/โหมดเงียบ"));
+                f.Add(new Finding("WARN", "CPU", $"CPU วิ่งเฉลี่ยแค่ {CpuPerfAvg:0}% ของความเร็วพื้นฐาน (ต่ำสุด {CpuPerfMin:0}%) — ถูกลดความเร็ว", "สาเหตุ: ความร้อน (ตรวจซิงก์/พัดลม CPU), power plan ประหยัดไฟ (เปิด power.plan), โน้ตบุ๊กใช้แบตเตอรี่/โหมดเงียบ"));
             if (ZoneTempMax >= 95) f.Add(new Finding("WARN", "ความร้อน", $"เซนเซอร์ระบบ (ACPI) สูงสุด {ZoneTempMax:0}°C", "ค่านี้มาจาก BIOS อาจไม่ใช่อุณหภูมิ CPU จริง — ตรวจด้วย HWiNFO อีกครั้ง"));
             if (NuiCpuAvg >= 0)
             {
-                string msg = $"NUI ของเซิร์ฟ (HUD/โทรศัพท์/inventory — ChromeBrowser) ใช้ CPU เฉลี่ย {NuiCpuAvg:0.0}% (สูงสุด {NuiCpuMax:0.0}%)" +
+                string msg = $"NUI ของเซิร์ฟเวอร์ (HUD/โทรศัพท์/inventory — ChromeBrowser) ใช้ CPU เฉลี่ย {NuiCpuAvg:0.0}% (สูงสุด {NuiCpuMax:0.0}%)" +
                              (NuiGpuAvg >= 0 ? $", GPU {NuiGpuAvg:0.0}%" : "") + (NuiRamMaxMB > 0 ? $", RAM {NuiRamMaxMB:0} MB" : "") +
                              (GameCpuAvg > 0 ? $" — ตัวเกมใช้ CPU {GameCpuAvg:0.0}%" : "");
                 bool heavy = NuiCpuAvg >= 8 || (GameCpuAvg > 0 && NuiCpuAvg >= GameCpuAvg * 0.35) || NuiGpuAvg >= 8;
-                f.Add(new Finding(heavy ? "WARN" : "OK", "NUI", msg, heavy ? "UI ของเซิร์ฟกินเครื่องมาก (เป็นที่สคริปต์ของเซิร์ฟ) — ปิด HUD/minimap เสริมที่ไม่ใช้ในเมนูของเซิร์ฟ, ปิดโทรศัพท์เมื่อไม่ใช้, แจ้งแอดมินว่า NUI หนัก" : ""));
+                f.Add(new Finding(heavy ? "WARN" : "OK", "NUI", msg, heavy ? "UI ของเซิร์ฟเวอร์กินเครื่องมาก (เป็นที่สคริปต์ของเซิร์ฟเวอร์) — ปิด HUD/minimap เสริมที่ไม่ใช้ในเมนูของเซิร์ฟเวอร์, ปิดโทรศัพท์เมื่อไม่ใช้, แจ้งแอดมินว่า NUI หนัก" : ""));
             }
             if (RamAvailMinMB >= 0)
             {
                 string msg = $"RAM ของเครื่องเหลือน้อยสุด {RamAvailMinMB / 1024:0.0} GB" + (RamTotalMB > 0 ? $" จาก {RamTotalMB / 1024:0} GB" : "") + (CommitMaxPct >= 0 ? $" · commit สูงสุด {CommitMaxPct:0}%" : "");
                 if (RamLow) f.Add(new Finding("BAD", "RAM", msg + " — ใกล้เต็ม: Windows ย้ายของลงดิสก์ระหว่างเล่น → กระตุกหนัก/texture หาย",
-                    "ปิด Chrome/Discord/โปรแกรมที่ไม่ใช้ระหว่างเล่น (เร่งเกม), เปิด booster.memory, ตั้ง pagefile ให้ Windows จัดการ (sys.pagefile), RAM 16 GB ขึ้นไปสำหรับเซิร์ฟใหญ่"));
+                    "ปิด Chrome/Discord/โปรแกรมที่ไม่ใช้ระหว่างเล่น (เร่งเกม), เปิด booster.memory, ตั้ง pagefile ให้ Windows จัดการ (sys.pagefile), RAM 16 GB ขึ้นไปสำหรับเซิร์ฟเวอร์ใหญ่"));
                 else f.Add(new Finding("OK", "RAM", msg));
             }
             if (DpcMax >= 0)

@@ -92,7 +92,7 @@ namespace FrameX.Ui
             var dp = new DockPanel { Margin = new Thickness(18) };
             var top = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
             _head = new TextBlock { Text = "กำลังตรวจ...", FontSize = 20, FontWeight = FontWeights.SemiBold, Foreground = Theme.Accent };
-            _sub = new TextBlock { Text = "รวมผลจาก: ค่าที่ถูก Windows เปลี่ยนกลับ · การเล่นจริง (Auto mode) · ตรวจเครื่อง · log ของเซิร์ฟ · crash", Foreground = Theme.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
+            _sub = new TextBlock { Text = "รวมผลจาก: ค่าที่ถูก Windows เปลี่ยนกลับ · การเล่นจริง (Auto mode) · ตรวจเครื่อง · log ของเซิร์ฟเวอร์ · crash", Foreground = Theme.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
             top.Children.Add(_head); top.Children.Add(_sub);
             DockPanel.SetDock(top, Dock.Top); dp.Children.Add(top);
             var btns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
@@ -225,7 +225,7 @@ namespace FrameX.Ui
                 Text = "โปรแกรมจะสลับ เปิด/ปิด tweak ระหว่างที่คุณเล่น (ลำดับ ปิด-เปิด-เปิด-ปิด) วัด FPS ทุกช่วง แล้วบอกว่าช่วยจริงไหมโดยเทียบกับความแกว่งปกติของเกม\n" +
                        "จบแล้วคืนค่าเดิมให้อัตโนมัติ — ระหว่างทดสอบให้ยืน/ขับเส้นทางเดิมและอยู่หน้าจอเกมตลอด\n" +
                        "รองรับเฉพาะ tweak ที่มีผลทันทีโดยไม่ต้องรีสตาร์ตหรือเปิดเกมใหม่\n\n" +
-                       "ก่อนกด เริ่มทดสอบ: เปิด FiveM เข้าเซิร์ฟ ไปยืนจุดที่จะวัด — กดแล้วสลับไปหน้าจอเกมทันที (หยุดกลางทางได้ที่ปุ่ม หยุด ในหน้าหลัก)"
+                       "ก่อนกด เริ่มทดสอบ: เปิด FiveM เข้าเซิร์ฟเวอร์ ไปยืนจุดที่จะวัด — กดแล้วสลับไปหน้าจอเกมทันที (หยุดกลางทางได้ที่ปุ่ม หยุด ในหน้าหลัก)"
             });
             sp.Children.Add(new TextBlock { Text = "Tweak", Margin = new Thickness(0, 0, 0, 4) });
             _tw = new ComboBox { Margin = new Thickness(0, 0, 0, 10) };
@@ -294,7 +294,7 @@ namespace FrameX.Ui
             var grid = new Grid();
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            string[] rows = { "GPU ใช้งาน", "FiveM ใช้ GPU", "VRAM", "FiveM ใช้ VRAM", "GPU อุณหภูมิ / clock", "GPU power", "GPU ลดความเร็ว", "CPU ใช้งาน", "CPU ความเร็ว (% ของ base)", "FiveM ใช้ CPU", "NUI ของเซิร์ฟ (HUD/โทรศัพท์)", "DPC / ISR", "เซนเซอร์ระบบ (ACPI)" };
+            string[] rows = { "GPU ใช้งาน", "FiveM ใช้ GPU", "VRAM", "FiveM ใช้ VRAM", "GPU อุณหภูมิ / clock", "GPU power", "GPU ลดความเร็ว", "CPU ใช้งาน", "CPU ความเร็ว (% ของ base)", "FiveM ใช้ CPU", "NUI ของเซิร์ฟเวอร์ (HUD/โทรศัพท์)", "DPC / ISR", "เซนเซอร์ระบบ (ACPI)" };
             for (int i = 0; i < rows.Length; i++)
             {
                 grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -308,7 +308,7 @@ namespace FrameX.Ui
             var gridCard = Glass.Card(grid, new Thickness(0), 16, 0x0C); gridCard.Padding = new Thickness(16, 10, 16, 10);
             body.Children.Add(gridCard);
             body.Children.Add(new TextBlock { Text = "ผลสรุป", FontWeight = FontWeights.SemiBold, Foreground = Theme.Accent, Margin = new Thickness(0, 16, 0, 6) });
-            _find.Children.Add(new TextBlock { Text = "เล่นสักพักแล้วกด \"สรุปผลที่เก็บมา\" — จะบอกว่ากระตุกเพราะ GPU / VRAM / CPU / ความร้อน หรือ NUI ของเซิร์ฟ", Foreground = Theme.Muted, TextWrapping = TextWrapping.Wrap });
+            _find.Children.Add(new TextBlock { Text = "เล่นสักพักแล้วกด \"สรุปผลที่เก็บมา\" — จะบอกว่ากระตุกเพราะ GPU / VRAM / CPU / ความร้อน หรือ NUI ของเซิร์ฟเวอร์", Foreground = Theme.Muted, TextWrapping = TextWrapping.Wrap });
             body.Children.Add(_find);
             dp.Children.Add(new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
             Glass.Chrome(this, dp, Title, resizable: true);
@@ -366,8 +366,8 @@ namespace FrameX.Ui
             _v["CPU ความเร็ว (% ของ base)"].Foreground = x.CpuPerf > 0 && x.CpuPerf < 85 && x.CpuUtil > 30 ? Theme.Medium : Theme.Text;
             _v["FiveM ใช้ CPU"].Text = V(x.GameCpu, " % ของทั้งเครื่อง", "0.0");
             bool nuiHeavy = x.NuiCpu >= 8 || (x.GameCpu > 0 && x.NuiCpu >= x.GameCpu * 0.35) || x.NuiGpu >= 8;
-            _v["NUI ของเซิร์ฟ (HUD/โทรศัพท์)"].Text = x.NuiCount == 0 ? "-" : $"CPU {V(x.NuiCpu, " %", "0.0")} · GPU {V(x.NuiGpu, " %", "0.0")} · RAM {V(x.NuiRamMB, " MB")} ({x.NuiCount} process)" + (nuiHeavy ? "  — หนัก!" : "");
-            _v["NUI ของเซิร์ฟ (HUD/โทรศัพท์)"].Foreground = nuiHeavy ? Theme.Medium : Theme.Text;
+            _v["NUI ของเซิร์ฟเวอร์ (HUD/โทรศัพท์)"].Text = x.NuiCount == 0 ? "-" : $"CPU {V(x.NuiCpu, " %", "0.0")} · GPU {V(x.NuiGpu, " %", "0.0")} · RAM {V(x.NuiRamMB, " MB")} ({x.NuiCount} process)" + (nuiHeavy ? "  — หนัก!" : "");
+            _v["NUI ของเซิร์ฟเวอร์ (HUD/โทรศัพท์)"].Foreground = nuiHeavy ? Theme.Medium : Theme.Text;
             _v["DPC / ISR"].Text = $"{V(x.DpcPct, " %", "0.0")} / {V(x.IntPct, " %", "0.0")}";
             _v["DPC / ISR"].Foreground = x.DpcPct >= 5 ? Theme.Medium : Theme.Text;
             _v["เซนเซอร์ระบบ (ACPI)"].Text = V(x.ZoneTempC, " °C");

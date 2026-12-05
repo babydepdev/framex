@@ -132,16 +132,16 @@ namespace FrameX.Tweaks
             foreach (var r in rs)
             {
                 string lv = r == best ? "OK" : r.MedianMs < 0 ? "BAD" : r.Failed > 0 ? "WARN" : "INFO";
-                string msg = r.MedianMs < 0 ? "ไม่ตอบ (อาจถูกบล็อกโดยเน็ตที่ใช้)" :
+                string msg = r.MedianMs < 0 ? "ไม่ตอบ (อาจถูกบล็อกโดยเครือข่ายที่ใช้)" :
                     $"ปกติ {r.MedianMs:0} ms · ไม่มีใน cache {(r.ColdMs < 0 ? "-" : r.ColdMs.ToString("0"))} ms · หลุด {r.Failed}/{r.Sent}";
                 f.Add(new Finding(lv, (r.Current ? "● " : "") + r.Name, msg, r == best ? "เร็วที่สุด" : ""));
             }
-            if (best == null) f.Insert(0, new Finding("BAD", "DNS", "ไม่มี DNS ไหนตอบเลย — ตรวจการเชื่อมต่อเน็ต", ""));
+            if (best == null) f.Insert(0, new Finding("BAD", "DNS", "ไม่มี DNS ไหนตอบเลย — ตรวจการเชื่อมต่ออินเทอร์เน็ต", ""));
             else if (cur != null && (cur == best || cur.Score - best.Score < 8))
                 f.Insert(0, new Finding("OK", "สรุป", $"DNS ที่ใช้อยู่ ({cur.Name}) เร็วพอแล้ว — ไม่ต้องเปลี่ยน", ""));
             else
                 f.Insert(0, new Finding("INFO", "สรุป", $"แนะนำ {best.Name} ({string.Join(", ", best.Servers)}) เร็วกว่าที่ใช้อยู่" +
-                    (cur != null && cur.MedianMs >= 0 ? $" ~{cur.MedianMs - best.MedianMs:0} ms ต่อครั้ง" : ""), "มีผลกับเวลาเข้าเซิร์ฟ/โหลด resource ไม่ได้ลด ping ในเกม"));
+                    (cur != null && cur.MedianMs >= 0 ? $" ~{cur.MedianMs - best.MedianMs:0} ms ต่อครั้ง" : ""), "มีผลกับเวลาเข้าเซิร์ฟเวอร์/โหลด resource ไม่ได้ลด ping ในเกม"));
             return f;
         }
 
